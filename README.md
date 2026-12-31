@@ -1,6 +1,6 @@
 # Mac Connect
 
-Windows desktop prototype for macOS Screen Sharing. Requires the .NET 10 Desktop Runtime. Build with the .NET 10 SDK using `dotnet publish -c Release`. Run the loopback protocol test with `dotnet run --project Tests`.
+Windows desktop prototype for macOS Screen Sharing. The small build requires the .NET 10 Desktop Runtime. Build with the .NET 10 SDK using `dotnet publish -c Release`. Run the loopback protocol test with `dotnet run --project Tests`.
 
 Enable Screen Sharing for your Mac account. Enter the Mac hostname, port (usually 5900), short username and password. Left Ctrl sends Command, right Ctrl sends Control and Alt sends Option. Keyboard mapping assumes a US layout.
 
@@ -22,3 +22,10 @@ On disconnect or normal window close, remembered sessions cache a blurred 48 × 
 
 Run the optional Credential Manager integration test with dotnet run --project Tests -- --vault. It creates two temporary accounts and removes them after the test.
 
+
+## Windows x64 single-file builds
+
+- `dotnet publish -c Release` produces `bin/Release/net10.0-windows/win-x64/publish/MacConnect.exe` for PCs with the .NET 10 Desktop Runtime.
+- `dotnet publish -c Release --self-contained true -p:EnableCompressionInSingleFile=true -o bin/standalone` produces `bin/standalone/MacConnect.exe` with the runtime included.
+
+Copy just the EXE. Saved credentials and temporary previews stay on the original PC.
