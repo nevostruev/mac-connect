@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 
 public partial class MainWindow
@@ -15,10 +16,16 @@ public partial class MainWindow
     List<Computer> nearby=[];
     Computer? selected;
     bool filling;
-    string nearbyHint="Looking for shared screens…";
+    string nearbyHint="";
 
     void SetupLibrary()
     {
+        SearchCard.IsVisibleChanged+=(_,_)=>{
+            var sweep=SearchCard.IsVisible && SystemParameters.ClientAreaAnimation
+                ? new DoubleAnimation(-150,240,TimeSpan.FromSeconds(1.45)) { RepeatBehavior=RepeatBehavior.Forever }
+                : null;
+            Shimmer.RenderTransform.BeginAnimation(TranslateTransform.XProperty,sweep);
+        };
         Loaded+=async (_,_)=>{ Host.Focus(); RefreshCards(); await FindComputers(); };
         Browse.Click+=async (_,_)=>{ RefreshCards(); if(Tabs.SelectedIndex==0) await FindComputers(); };
         Tabs.SelectionChanged+=(_,e)=>{
@@ -130,7 +137,10 @@ public partial class MainWindow
     async Task FindComputers()
     {
         Browse.IsEnabled=false;
-        nearbyHint="Looking for shared screens…";
+        nearbyHint="";
+        SearchCard.Visibility=nearby.Count==0 ? Visibility.Visible : Visibility.Collapsed;
+        RefreshProgress.Visibility=nearby.Count==0 ? Visibility.Collapsed : Visibility.Visible;
+        Searching.Visibility=Visibility.Visible;
         UpdateHint();
         try
         {
@@ -139,7 +149,12 @@ public partial class MainWindow
             RefreshNearby();
         }
         catch(Exception ex) { nearbyHint="Discovery failed. "+ex.GetBaseException().Message; }
-        finally { Browse.IsEnabled=true; UpdateHint(); }
+        finally
+        {
+            Searching.Visibility=Visibility.Collapsed;
+            Browse.IsEnabled=true;
+            UpdateHint();
+        }
     }
 
     void SavePreview()

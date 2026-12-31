@@ -78,9 +78,36 @@
     <TextBlock Name="Hint" DockPanel.Dock="Bottom" Margin="4,8" TextWrapping="Wrap"/>
     <Button Name="Forget" DockPanel.Dock="Bottom" Content="Forget account" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed"/>
     <TabControl Name="Tabs" Background="Transparent" BorderThickness="0" Padding="0,14,0,0">
-     <TabItem Header="Nearby"><ListBox Background="Transparent" BorderThickness="0" Padding="0" Name="Computers" ItemTemplate="{StaticResource Card}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-      <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
-     </ListBox></TabItem>
+     <TabItem Header="Nearby">
+      <Grid>
+       <ListBox Background="Transparent" BorderThickness="0" Padding="0" Name="Computers" ItemTemplate="{StaticResource Card}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+       </ListBox>
+       <Grid Name="Searching" Visibility="Collapsed" IsHitTestVisible="False">
+        <Grid Name="SearchCard" Width="240" Height="135" Margin="4" HorizontalAlignment="Left" VerticalAlignment="Top">
+         <Grid.Clip><RectangleGeometry Rect="0,0,240,135" RadiusX="11" RadiusY="11"/></Grid.Clip>
+         <Border Background="#18808B9D"/>
+         <Rectangle Name="Shimmer" Width="150" HorizontalAlignment="Left">
+          <Rectangle.RenderTransform><TranslateTransform X="-150"/></Rectangle.RenderTransform>
+          <Rectangle.Fill>
+           <LinearGradientBrush StartPoint="0,0.4" EndPoint="1,0.6">
+            <GradientStop Color="#008C9EB5" Offset="0"/>
+            <GradientStop Color="#308C9EB5" Offset=".5"/>
+            <GradientStop Color="#008C9EB5" Offset="1"/>
+           </LinearGradientBrush>
+          </Rectangle.Fill>
+         </Rectangle>
+         <StackPanel VerticalAlignment="Center" Opacity=".78">
+          <Path Data="M3,1 H29 Q31,1 31,3 V19 Q31,21 29,21 H3 Q1,21 1,19 V3 Q1,1 3,1 M16,21 V26 M9,26 H23"
+                Stroke="{Binding Foreground, ElementName=Tabs}" StrokeThickness="1.6" HorizontalAlignment="Center" Margin="0,0,0,9"/>
+          <TextBlock Text="Looking for shared screens…" FontSize="13" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+         </StackPanel>
+        </Grid>
+        <ProgressBar Name="RefreshProgress" VerticalAlignment="Top" Margin="4,0" Height="3"
+                     IsIndeterminate="{Binding IsVisible, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="Refreshing nearby Macs"/>
+       </Grid>
+      </Grid>
+     </TabItem>
      <TabItem Header="Saved"><ListBox Background="Transparent" BorderThickness="0" Padding="0" Name="Saved" ItemTemplate="{StaticResource Card}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
       <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
      </ListBox></TabItem>
