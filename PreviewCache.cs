@@ -5,8 +5,8 @@ using System.Windows.Media.Imaging;
 
 internal static class PreviewCache
 {
-    const int Width=48, Height=27;
-    static string FileName(Profile p) => Path.Combine(Path.GetTempPath(),"MacConnect",
+    const int Width=240, Height=135;
+    internal static string FileName(Profile p) => Path.Combine(Path.GetTempPath(),"MacConnect",
         Guid.Parse(p.Target.Split('/')[1]).ToString("N")+".png");
 
     internal static BitmapSource? Load(Profile p)
@@ -14,7 +14,7 @@ internal static class PreviewCache
         try
         {
             using var file=File.OpenRead(FileName(p));
-            if(file.Length>32768) return null;
+            if(file.Length>256*1024) return null;
             var image=new BitmapImage();
             image.BeginInit();
             image.StreamSource=file;

@@ -92,16 +92,18 @@ Exception? failure=null;
 var previewTest=new Thread(()=>{
     try
     {
-        var pixels=Enumerable.Repeat((byte)200,96*54*4).ToArray();
-        var source=System.Windows.Media.Imaging.BitmapSource.Create(96,54,96,96,
-            System.Windows.Media.PixelFormats.Bgr32,null,pixels,96*4);
+        var pixels=new byte[480*270*4];
+        new Random(42).NextBytes(pixels);
+        var source=System.Windows.Media.Imaging.BitmapSource.Create(480,270,96,96,
+            System.Windows.Media.PixelFormats.Bgr32,null,pixels,480*4);
         Check(PreviewCache.Load(account)==null);
         PreviewCache.Save(account,source);
-        var preview=PreviewCache.Load(account);
-        Check(preview is {PixelWidth:48,PixelHeight:27});
-        var sample=new byte[48*27*4];
-        preview!.CopyPixels(sample,48*4,0);
-        Check(sample[0]>150);
+        using(var png=File.OpenRead(PreviewCache.FileName(account)))
+        {
+            var stored=System.Windows.Media.Imaging.BitmapFrame.Create(png);
+            Check(stored is {PixelWidth:240,PixelHeight:135});
+        }
+        Check(PreviewCache.Load(account) is {PixelWidth:240,PixelHeight:135});
         PreviewCache.Remove(account);
         Check(PreviewCache.Load(account)==null);
     }

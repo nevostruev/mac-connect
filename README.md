@@ -18,7 +18,7 @@ Nearby starts a local Bonjour search on launch. Refresh repeats it. Select a Mac
 
 Windows Credential Manager holds the connection details and password under a random MacConnect/ GUID. Changing a saved password keeps the ID. Other processes running as your Windows user may be able to read generic credentials.
 
-On disconnect or normal window close, remembered sessions cache a blurred 48 × 27 PNG in %TEMP%\MacConnect. These files are unencrypted and disposable. Forget account removes the credential and attempts to remove the preview. Missing previews are recreated after a later session.
+On disconnect or normal window close, remembered sessions cache a blurred 240 × 135 PNG in %TEMP%\MacConnect. These files are unencrypted and disposable. Forget account removes the credential and attempts to remove the preview. Missing previews are recreated after a later session.
 
 Run the optional Credential Manager integration test with dotnet run --project Tests -- --vault. It creates two temporary accounts and removes them after the test.
 
