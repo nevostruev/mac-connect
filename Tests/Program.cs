@@ -133,7 +133,10 @@ var previewTest=new Thread(()=>{
     {
         var target=new System.Windows.Media.Imaging.WriteableBitmap(1920,1080,96,96,System.Windows.Media.PixelFormats.Bgr32,null);
         var display=new FrameBuffer(1920,1080);
+        int notifications=0;
+        display.Ready=()=>notifications++;
         display.Put(0,0,1,1,[11]);
+        Check(notifications==0);
         display.Updated();
         display.Put(0,0,1,1,[22]);
         Check(display.Present(target));
@@ -142,7 +145,7 @@ var previewTest=new Thread(()=>{
         Check(probe[0]==11 && !display.Present(target));
         display.Copy(1,0,1,1,0,0);
         display.Updated();
-        Check(display.Present(target) && display.Pixel(1,0)==22);
+        Check(display.Present(target) && display.Pixel(1,0)==22 && notifications==2);
         var clock=System.Diagnostics.Stopwatch.StartNew();
         for(int i=0;i<100;i++)
         {
@@ -181,3 +184,19 @@ Console.WriteLine("PASS: random IDs, preview scaling, reload and missing file");
 
 
 DecoderTests.Run();
+var geometry=new SessionSize(1920,1080,66);
+var work=new WindowRect{Left=-2560,Top=0,Right=0,Bottom=1400};
+var fit=geometry.Fit(work,new WindowRect{Left=-1400,Top=800,Right=-200,Bottom=1200},660);
+Check(fit.Width==1920 && fit.Height==1146 && fit.Bottom<=1400 && fit.Right<=0);
+var small=geometry.Fit(new WindowRect{Right=1366,Bottom=768},default,660);
+Check(small.Height==768 && small.Width==1248);
+foreach(int edge in Enumerable.Range(1,8))
+{
+    var resized=geometry.Drag(fit,edge,660);
+    Check(resized.Width==1920 && resized.Height==1146);
+    var r=geometry.Drag(new WindowRect{Left=100,Top=10,Right=1150,Bottom=900},edge,660);
+    Check(Math.Abs((r.Height-66)-r.Width*9.0/16)<=0.51);
+    Check(edge is 1 or 4 or 7 ? r.Right==1150 : r.Left==100);
+    Check(edge is 3 or 4 or 5 ? r.Bottom==900 : r.Top==10);
+}
+Console.WriteLine("PASS: native fit, small display, negative monitor coordinates and all resize edges");

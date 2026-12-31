@@ -15,6 +15,8 @@ internal sealed class FrameBuffer(int width,int height)
     readonly Int32Rect[] regions=new Int32Rect[24];
     int regionCount;
     long received, decodeTicks, renderTicks, updates, frames;
+    long readyAt, queueTicks;
+    internal Action? Ready {get;set;}
     long since=Stopwatch.GetTimestamp();
     volatile string encoding="Waiting";
 
@@ -79,9 +81,13 @@ internal sealed class FrameBuffer(int width,int height)
                 Mark(regions,ref regionCount,r.X,r.Y,r.Width,r.Height);
             }
             pendingCount=0;
+            readyAt=Stopwatch.GetTimestamp();
             Interlocked.Increment(ref updates);
         }
+        Ready?.Invoke();
     }
+
+    internal bool HasPendingPaint { get { lock(gate) return regionCount!=0; } }
 
     internal bool Present(WriteableBitmap target)
     {
@@ -89,6 +95,7 @@ internal sealed class FrameBuffer(int width,int height)
         {
             if(regionCount==0 || !target.TryLock(new Duration(TimeSpan.Zero))) return false;
             long begin=Stopwatch.GetTimestamp();
+            queueTicks+=begin-readyAt;
             try
             {
                 for(int i=0;i<regionCount;i++)
@@ -120,8 +127,9 @@ internal sealed class FrameBuffer(int width,int height)
         long count=Interlocked.Exchange(ref updates,0);
         double decode=Interlocked.Exchange(ref decodeTicks,0)*1000d/Stopwatch.Frequency/Math.Max(1,count);
         double render=renderTicks*1000d/Stopwatch.Frequency/Math.Max(1,frames);
-        string text=$"{width} × {height}   {encoding}   {count/seconds:F1} updates/s   {frames/seconds:F1} FPS   {mbps:F2} Mbps\nDecode {decode:F2} ms/update    Draw {render:F2} ms/frame";
-        frames=renderTicks=0;
+        double delay=queueTicks*1000d/Stopwatch.Frequency/Math.Max(1,frames);
+        string text=$"{width} × {height}   {encoding}   {count/seconds:F1} updates/s   {frames/seconds:F1} FPS   {mbps:F2} Mbps\nDecode {decode:F2} ms   Queue {delay:F2} ms   Draw {render:F2} ms";
+        frames=renderTicks=queueTicks=0;
         return text;
     }
 }

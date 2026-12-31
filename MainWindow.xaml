@@ -137,9 +137,9 @@
      <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#EF5350"/></Trigger></Style.Triggers>
     </Style>
    </Grid.Resources>
-   <ScrollViewer Name="Viewport" Margin="0,44,0,0" Background="#101114" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled" Focusable="False">
-    <Grid><Image Name="Screen" Stretch="Uniform" Focusable="True"/></Grid>
-   </ScrollViewer>
+   <Grid Name="Viewport" Margin="0,44,0,0" Background="#101114" UseLayoutRounding="True">
+    <Image Name="Screen" Stretch="Uniform" Focusable="True"/>
+   </Grid>
    <TextBlock Name="ResizeResult" IsHitTestVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="12" Foreground="White" Background="#CA171A20"/>
    <Border Name="Stats" Visibility="Collapsed" IsHitTestVisible="False" Background="#D9161B24" CornerRadius="7" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12,56,12,0" Padding="12,8">
     <TextBlock Name="Numbers" Foreground="White" FontFamily="Consolas" FontSize="13"/>
@@ -161,8 +161,6 @@
       <Button Name="Full" Content="&#xE740;" Style="{StaticResource Tool}" Click="ToggleFull" ToolTip="Fullscreen (F11)" AutomationProperties.Name="Toggle fullscreen"/>
       <Button Name="More" Style="{StaticResource Tool}" Content="&#xE712;" ToolTip="Display options" AutomationProperties.Name="Display options">
        <Button.ContextMenu><ContextMenu FontFamily="Segoe UI" FontSize="14">
-        <MenuItem Name="Fit" Header="Fit to window" IsChecked="True" Click="ChangeView"/>
-        <MenuItem Name="Actual" Header="Actual size (100%)" Click="ChangeView"/>
         <MenuItem Name="RemoteSize" Header="Remote resolution" IsEnabled="False">
          <MenuItem Header="1280 × 720" Tag="1280,720" Click="ResizeRemote"/>
          <MenuItem Header="1440 × 900" Tag="1440,900" Click="ResizeRemote"/>
