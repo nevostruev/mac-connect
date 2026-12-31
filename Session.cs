@@ -106,6 +106,7 @@ sealed class Session : IDisposable
         var frame=new FrameBuffer(width,height);
         start(width,height,frame);
         using var decoder=new RfbDecoder(stream,frame);
+        decoder.RequestNext=Request;
         decoder.LayoutChanged=(w,h,next,display,error)=>{
             width=w;
             height=h;
@@ -116,11 +117,7 @@ sealed class Session : IDisposable
         try
         {
             Request(false);
-            while(true)
-            {
-                decoder.Update();
-                Request(!decoder.Resized);
-            }
+            while(true) decoder.Update();
         }
         finally { Dispose(); await writer; }
     }
@@ -158,7 +155,27 @@ sealed class Session : IDisposable
 
     async Task WriteLoop()
     {
-        try { await foreach(var message in queue.Reader.ReadAllAsync()) await stream.WriteAsync(message); }
+        int buttons=0;
+        try
+        {
+            await foreach(var message in queue.Reader.ReadAllAsync())
+            {
+                var outgoing=message;
+                if(message[0]==5)
+                {
+                    // Preserve the initial press/release position and wheel ticks.
+                    // Only collapse queued motion with unchanged button state.
+                    if(message[1]==buttons && buttons<8)
+                    {
+                        while(queue.Reader.TryPeek(out var next) && next[0]==5 &&
+                              next[1]==buttons && queue.Reader.TryRead(out var move))
+                            outgoing=move;
+                    }
+                    buttons=message[1];
+                }
+                await stream.WriteAsync(outgoing);
+            }
+        }
         finally { Dispose(); }
     }
 

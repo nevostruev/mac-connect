@@ -50,13 +50,17 @@ static class DecoderTests
         data.Write(Z([128,0,0,0,6]));
         data.Position=0;
         using var reader=new RfbDecoder(data,frame);
+        int requests=0;
+        reader.RequestNext=incremental=>{ Check(incremental); requests++; };
         foreach(var expected in new[]{0x30201,2,3,5,6})
         {
             reader.Update();
             Check(frame.Pixel(2,1)==expected);
         }
+        Check(requests==5);
         try { reader.Update(); throw new Exception("Overlong run accepted"); }
         catch(InvalidDataException) {}
+        Check(frame.Pixel(2,1)==6);
         using var resized=new RfbDecoder(new MemoryStream([0,0,0,1,0,0,0,0,5,0,2,208,255,255,255,33]),frame);
         bool changed=false;
         resized.LayoutChanged=(w,h,next,screen,error)=>changed=w==1280 && h==720 && next.Width==w && screen==null;

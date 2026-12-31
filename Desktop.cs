@@ -46,7 +46,7 @@ public partial class MainWindow
         };
         sample.Tick+=(_,_)=>{
             var text=framebuffer?.Sample();
-            if(ShowStats.IsChecked) Numbers.Text=text+session?.RoundTrip();
+            if(ShowStats.IsChecked) Numbers.Text=text+session?.RoundTrip()+$"   WPF tier {RenderCapability.Tier>>16}";
             if(++noticeAge>4) ResizeResult.Text="";
         };
         DpiChanged+=(_,_)=>ApplyView();

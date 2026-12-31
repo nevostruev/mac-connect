@@ -8,7 +8,7 @@ Use a verified SSH tunnel for sensitive sessions. ARD type 30 does not verify se
 
 During a session, use F11 for fullscreen and move the pointer to the top edge to reveal the controls. The keyboard menu lists shortcuts. The display menu offers fit, physical 100% size and local scaling quality. Remote resolution requests require a server advertising a single screen through ExtendedDesktopSize. The server can decline a request.
 
-Ctrl+Shift+F12 toggles performance statistics. FPS counts draws with changed pixels. RTT is the TCP round trip when Windows reports it. Decode time excludes socket reads. Draw time measures bitmap writes. The server chooses among CopyRect, ZRLE, Hextile and raw. The overlay shows the last rectangle encoding.
+Ctrl+Shift+F12 toggles performance statistics. Updates/s counts completed server updates with pixel changes. FPS counts draws of completed updates. When several updates arrive between draws, the app displays the latest complete state. RTT is the TCP round trip when Windows reports it. Decode time excludes socket reads. Draw time measures bitmap writes. The server chooses among CopyRect, ZRLE, Hextile and raw. The overlay shows the last rectangle encoding.
 
 Run the optional 100-update raw 720p loopback benchmark with `dotnet run -c Release --project Tests -- --bench`. It excludes WPF rendering. The loopback test uses synthetic credentials and does not establish compatibility with a real Mac.
 

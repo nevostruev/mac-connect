@@ -71,6 +71,7 @@ internal sealed class RfbDecoder(Stream input,FrameBuffer frame) : IDisposable
     }
 
     internal bool Resized {get; private set;}
+    internal Action<bool>? RequestNext {get;set;}
     internal Action<int,int,FrameBuffer,RemoteScreen?,int>? LayoutChanged;
     RemoteScreen? screen;
 
@@ -125,11 +126,24 @@ internal sealed class RfbDecoder(Stream input,FrameBuffer frame) : IDisposable
         }
         Byte();
         int count=Word();
+        bool requested=false;
         for(int i=0;i<count;i++)
         {
             int x=Word(),y=Word(),w=Word(),h=Word(),kind=Length();
-            if(kind is -308 or -223) { Layout(kind,x,y,w,h); continue; }
+            if(kind is -308 or -223)
+            {
+                Layout(kind,x,y,w,h);
+                continue;
+            }
             frame.Check(x,y,w,h);
+            // One request ahead. Do not wait for the pixels or the UI to
+            // finish before letting the server prepare another update.
+            // Large raw transfers ran faster without overlap in the loopback test.
+            if(i==0 && (kind!=0 || w*h<=65536))
+            {
+                RequestNext?.Invoke(true);
+                requested=true;
+            }
             long start=Stopwatch.GetTimestamp();
             waiting=0;
             string name;
@@ -144,6 +158,7 @@ internal sealed class RfbDecoder(Stream input,FrameBuffer frame) : IDisposable
             frame.Decoded(name,Stopwatch.GetTimestamp()-start-waiting);
         }
         frame.Updated();
+        if(Resized || !requested) RequestNext?.Invoke(!Resized);
     }
 
     void Raw(int x,int y,int w,int h)

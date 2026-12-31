@@ -6,7 +6,11 @@ internal sealed class FrameBuffer(int width,int height)
 {
     internal int Width=>width;
     internal int Height=>height;
+    // Only the decoder writes pixels. The UI sees completed updates in ready.
     readonly int[] pixels=new int[width*height];
+    readonly int[] ready=new int[width*height];
+    readonly Int32Rect[] pending=new Int32Rect[24];
+    int pendingCount;
     readonly object gate=new();
     readonly Int32Rect[] regions=new Int32Rect[24];
     int regionCount;
@@ -20,7 +24,7 @@ internal sealed class FrameBuffer(int width,int height)
             throw new System.IO.InvalidDataException("Screen rectangle outside desktop.");
     }
 
-    void Mark(int x,int y,int w,int h)
+    static void Mark(Int32Rect[] regions,ref int regionCount,int x,int y,int w,int h)
     {
         // Combine adjacent tiles, but avoid a full desktop copy for sparse changes.
         // Bounded storage also limits the number of WPF calls per render tick.
@@ -40,43 +44,60 @@ internal sealed class FrameBuffer(int width,int height)
     internal void Put(int x,int y,int w,int h,ReadOnlySpan<int> source)
     {
         Check(x,y,w,h);
-        lock(gate)
-        {
-            if(w==width) source[..(w*h)].CopyTo(pixels.AsSpan(y*width));
-            else for(int row=0;row<h;row++)
-                source.Slice(row*w,w).CopyTo(pixels.AsSpan((y+row)*width+x,w));
-            Mark(x,y,w,h);
-        }
+        if(w==width) source[..(w*h)].CopyTo(pixels.AsSpan(y*width));
+        else for(int row=0;row<h;row++)
+            source.Slice(row*w,w).CopyTo(pixels.AsSpan((y+row)*width+x,w));
+        Mark(pending,ref pendingCount,x,y,w,h);
     }
 
     internal void Copy(int x,int y,int w,int h,int sx,int sy)
     {
         Check(x,y,w,h);
         Check(sx,sy,w,h);
-        lock(gate)
+        for(int i=0;i<h;i++)
         {
-            for(int i=0;i<h;i++)
-            {
-                int row=sy<y ? h-1-i : i;
-                Array.Copy(pixels,(sy+row)*width+sx,pixels,(y+row)*width+x,w);
-            }
-            Mark(x,y,w,h);
+            int row=sy<y ? h-1-i : i;
+            Array.Copy(pixels,(sy+row)*width+sx,pixels,(y+row)*width+x,w);
         }
+        Mark(pending,ref pendingCount,x,y,w,h);
     }
 
-    internal int Pixel(int x,int y) { lock(gate) return pixels[y*width+x]; }
+    internal int Pixel(int x,int y) { lock(gate) return ready[y*width+x]; }
+
+    internal void Updated()
+    {
+        if(pendingCount==0) return;
+        lock(gate)
+        {
+            for(int i=0;i<pendingCount;i++)
+            {
+                var r=pending[i];
+                int offset=r.Y*width+r.X;
+                if(r.Width==width) Array.Copy(pixels,offset,ready,offset,width*r.Height);
+                else for(int row=0;row<r.Height;row++,offset+=width)
+                    Array.Copy(pixels,offset,ready,offset,r.Width);
+                Mark(regions,ref regionCount,r.X,r.Y,r.Width,r.Height);
+            }
+            pendingCount=0;
+            Interlocked.Increment(ref updates);
+        }
+    }
 
     internal bool Present(WriteableBitmap target)
     {
         lock(gate)
         {
-            if(regionCount==0) return false;
+            if(regionCount==0 || !target.TryLock(new Duration(TimeSpan.Zero))) return false;
             long begin=Stopwatch.GetTimestamp();
-            for(int i=0;i<regionCount;i++)
+            try
             {
-                var r=regions[i];
-                target.WritePixels(r,pixels,width*4,r.X,r.Y);
+                for(int i=0;i<regionCount;i++)
+                {
+                    var r=regions[i];
+                    target.WritePixels(r,ready,width*4,r.X,r.Y);
+                }
             }
+            finally { target.Unlock(); }
             regionCount=0;
             renderTicks+=Stopwatch.GetTimestamp()-begin;
             frames++;
@@ -90,7 +111,6 @@ internal sealed class FrameBuffer(int width,int height)
         encoding=kind;
         Interlocked.Add(ref decodeTicks,ticks);
     }
-    internal void Updated()=>Interlocked.Increment(ref updates);
 
     internal string Sample()
     {
@@ -100,7 +120,7 @@ internal sealed class FrameBuffer(int width,int height)
         long count=Interlocked.Exchange(ref updates,0);
         double decode=Interlocked.Exchange(ref decodeTicks,0)*1000d/Stopwatch.Frequency/Math.Max(1,count);
         double render=renderTicks*1000d/Stopwatch.Frequency/Math.Max(1,frames);
-        string text=$"{width} × {height}   {encoding}   {frames/seconds:F1} FPS   {mbps:F2} Mbps\nDecode {decode:F2} ms/update    Draw {render:F2} ms/frame";
+        string text=$"{width} × {height}   {encoding}   {count/seconds:F1} updates/s   {frames/seconds:F1} FPS   {mbps:F2} Mbps\nDecode {decode:F2} ms/update    Draw {render:F2} ms/frame";
         frames=renderTicks=0;
         return text;
     }

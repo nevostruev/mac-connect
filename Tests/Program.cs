@@ -54,8 +54,13 @@ if(benchmark)
     return;
 }
 Check(Read(10).SequenceEqual(new byte[]{3,0,0,0,0,0,0,2,0,1}));
-s.Write([0,0,0,1,0,1,0,0,0,1,0,1,0,0,0,0,1,2,3,0]);
-Check(Read(10)[1]==1 && desktop!.Pixel(1,0)==0x30201);
+s.Write([0,0,0,2,0,1,0,0,0,1,0,1,0,0,0,0,1,2,3,0]);
+// The next request must arrive before we supply rectangle two.
+Check(Read(10)[1]==1 && desktop!.Pixel(1,0)==0);
+s.Write([0,0,0,0,0,1,0,1,0,0,0,0,4,5,6,0]);
+Check(SpinWait.SpinUntil(()=>desktop!.Pixel(1,0)==0x30201,2000));
+Check(desktop!.Pixel(0,0)==0x60504);
+Console.WriteLine("PASS: pipelined request and complete update publication");
 Console.WriteLine("TCP diagnostics"+client.RoundTrip());
 s.Write([0,0,0,1,0,0,0,0,0,2,0,1,255,255,254,204,1,0,0,0,0,0,0,7,0,0,0,0,0,2,0,1,0,0,0,0]);
 Read(10);
@@ -64,6 +69,21 @@ Check(Read(24).SequenceEqual(new byte[]{251,0,5,0,2,208,1,0,0,0,0,7,0,0,0,0,5,0,
 client.Pointer(1,1,0);
 client.KeyEvent(97,true);
 Check(Read(14).SequenceEqual(new byte[]{5,1,0,1,0,0,4,1,0,0,0,0,0,97}));
+for(int i=0;i<100;i++) client.Pointer(1,i%2,0);
+client.Pointer(0,0,0);
+client.Pointer(8,0,0);
+client.Pointer(8,0,0);
+client.KeyEvent(97,false);
+byte[] lastMove;
+do { lastMove=Read(6); } while(lastMove[1]==1 && lastMove[3]==0);
+while(lastMove[1]==1)
+{
+    var nextMove=Read(6);
+    if(nextMove[1]==0) Check(lastMove[3]==1);
+    lastMove=nextMove;
+}
+Check(lastMove[1]==0 && Read(6)[1]==8 && Read(6)[1]==8 && Read(8)[1]==0);
+Console.WriteLine("PASS: drag endpoint, release, wheel and key ordering");
 s.Write([0,0,0,1,0,2,0,0,0,1,0,1,0,0,0,0]);
 try { await run.WaitAsync(TimeSpan.FromSeconds(5)); throw new Exception("Accepted invalid rectangle"); }
 catch(InvalidDataException) { Console.WriteLine("PASS: ARD, raw frame, input, bounds rejection"); }
@@ -113,11 +133,22 @@ var previewTest=new Thread(()=>{
     {
         var target=new System.Windows.Media.Imaging.WriteableBitmap(1920,1080,96,96,System.Windows.Media.PixelFormats.Bgr32,null);
         var display=new FrameBuffer(1920,1080);
+        display.Put(0,0,1,1,[11]);
+        display.Updated();
+        display.Put(0,0,1,1,[22]);
+        Check(display.Present(target));
+        var probe=new int[1];
+        target.CopyPixels(new System.Windows.Int32Rect(0,0,1,1),probe,4,0);
+        Check(probe[0]==11 && !display.Present(target));
+        display.Copy(1,0,1,1,0,0);
+        display.Updated();
+        Check(display.Present(target) && display.Pixel(1,0)==22);
         var clock=System.Diagnostics.Stopwatch.StartNew();
         for(int i=0;i<100;i++)
         {
             display.Put(1,1,1,1,[42]);
             display.Put(1919,1079,1,1,[77]);
+            display.Updated();
             Check(display.Present(target));
         }
         Console.WriteLine($"100 sparse 1080p bitmap updates: {clock.ElapsedMilliseconds} ms");
