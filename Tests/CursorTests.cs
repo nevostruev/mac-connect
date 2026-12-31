@@ -28,6 +28,31 @@ static class CursorTests
 
     public static void Run()
     {
+        // Two opposing arrowheads, with a transparent gap at the hotspot.
+        foreach(int axis in Enumerable.Range(0,4))
+        {
+            double cos=Math.Cos(axis*Math.PI/4),sin=Math.Sin(axis*Math.PI/4);
+            byte[] shape=new byte[24*24*5];
+            for(int y=-12;y<12;y++)
+            for(int x=-12;x<12;x++)
+            {
+                double u=Math.Abs(x*cos+y*sin),v=Math.Abs(y*cos-x*sin);
+                if(u>=2 && u+1.6*v<=10.5) shape[24*24*4+(y+12)*24+x+12]=255;
+            }
+            Check(ResizeCursor.Direction(shape,24,24,12,12)==axis);
+            Check(ResizeCursor.Direction(shape,24,24,2,2)==-1);
+            var rendered=ResizeCursor.Draw(axis,48);
+            Check(rendered[48*48*4+24*48+24]==0);
+            Check(rendered.Skip(48*48*4).Any(a=>a is >0 and <255));
+            for(int i=0;i<48*48;i++)
+                if(rendered[4*48*48+i]>0)
+                    Check(Math.Abs(i%48-24)<=15 && Math.Abs(i/48-24)<=15);
+        }
+        byte[] beam=new byte[24*24*5];
+        for(int y=2;y<=22;y++) beam[24*24*4+y*24+12]=255;
+        Check(ResizeCursor.Direction(beam,24,24,12,12)==-1);
+        Console.WriteLine("PASS: compact horizontal, vertical and diagonal resize cursors, off-center and text cursor fallback");
+
         byte[] raw=new byte[32*32*5];
         raw[0]=23;
         raw[4096]=255;

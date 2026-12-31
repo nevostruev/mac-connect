@@ -57,9 +57,15 @@ public partial class MainWindow
     {
         if(e.ChangedButton!=System.Windows.Input.MouseButton.Left || !Library.IsEnabled ||
            session!=null || sender is not System.Windows.Controls.ListBoxItem
-           { IsSelected:true, Content:Card { Account: not null } card }) return;
+           { IsSelected:true, Content:Card card }) return;
 
         e.Handled=true;
+        if(card.Account==null)
+        {
+            if(Status.Text.Length==0) Status.Text="Enter your Mac username and password to connect.";
+            if(User.Text.Length==0) User.Focus(); else Password.Focus();
+            return;
+        }
         // Use the clicked account even if the user edited the form after selection.
         SelectCard(card);
         if(Account()==card.Account) await Open();
@@ -146,7 +152,8 @@ public partial class MainWindow
         {
             nearby=await Task.Run(Discovery.Find).WaitAsync(TimeSpan.FromSeconds(10));
             nearbyHint=nearby.Count==0 ? "No shared screens found. Enter an address or refresh." : "";
-            RefreshNearby();
+            // Keep the connecting card in place until Open refreshes the library.
+            if(Library.IsEnabled) RefreshNearby();
         }
         catch(Exception ex) { nearbyHint="Discovery failed. "+ex.GetBaseException().Message; }
         finally

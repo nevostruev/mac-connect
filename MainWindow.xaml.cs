@@ -55,10 +55,8 @@ public partial class MainWindow : Window
         bool remember=Remember.IsChecked==true;
         if(!typed && (account==null || !remember))
         { Status.Text="Enter a password."; Password.Focus(); return; }
-        byte[] password;
-        try { password=typed ? Encoding.UTF8.GetBytes(Password.Password) : Vault.Read(account!); }
-        catch(Exception ex) { Status.Text=ex.Message; return; }
-        var pending=typed && remember ? password.ToArray() : null;
+        byte[]? password=typed ? Encoding.UTF8.GetBytes(Password.Password) : null;
+        var pending=typed && remember ? password!.ToArray() : null;
         var mac=Destination(port);
         string? saveError=null;
         Library.IsEnabled=Fields.IsEnabled=false;
@@ -75,6 +73,15 @@ public partial class MainWindow : Window
         var user=User.Text.Trim();
         try
         {
+            // Let WPF paint the card and Cancel button before the credential lookup.
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            if(current!=session) { Status.Text="Disconnected"; return; }
+            if(password==null)
+            {
+                try { password=await Task.Run(()=>Vault.Read(account!)); }
+                catch(Exception ex) { Status.Text=ex.Message; return; }
+                if(current!=session) { Status.Text="Disconnected"; return; }
+            }
             await Task.Run(()=>current.Run(host,port,user,password,
                 (w,h,frame)=>Dispatcher.Invoke(()=>{
                     if(current!=session) return;
@@ -107,6 +114,7 @@ public partial class MainWindow : Window
         }
         finally
         {
+            if(password!=null) System.Security.Cryptography.CryptographicOperations.ZeroMemory(password);
             if(pending!=null) System.Security.Cryptography.CryptographicOperations.ZeroMemory(pending);
             EndDisplay();
             SavePreview();

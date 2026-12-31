@@ -85,7 +85,15 @@ internal sealed class AppleCursor(Action<uint,byte[]?> changed,int targetSize=0)
         }
 
         int longest=Math.Max(w,h);
-        if(targetSize is >0 and <=256 && targetSize!=longest)
+        int axis=targetSize is >0 and <=256 ? ResizeCursor.Direction(data,w,h,x,y) : -1;
+        if(axis>=0)
+        {
+            w=h=targetSize;
+            x=y=targetSize/2;
+            count=w*h;
+            data=ResizeCursor.Draw(axis,targetSize);
+        }
+        else if(targetSize is >0 and <=256 && targetSize!=longest)
         {
             int width=Math.Max(1,(w*targetSize+longest/2)/longest);
             int height=Math.Max(1,(h*targetSize+longest/2)/longest);
