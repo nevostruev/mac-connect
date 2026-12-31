@@ -4,6 +4,12 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Numerics;
 
+if(args.FirstOrDefault()=="--single-instance")
+{
+    InstanceTests.Run(args);
+    return;
+}
+
 CursorTests.Run();
 VideoTests.Run();
 using var listener=new TcpListener(IPAddress.Loopback,0);

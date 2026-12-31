@@ -4,6 +4,8 @@ Windows desktop prototype for macOS Screen Sharing. The small build requires the
 
 Enable Screen Sharing for your Mac account. Enter the Mac hostname, port (usually 5900), short username and password. Left Ctrl sends Command, right Ctrl sends Control and Alt sends Option. Keyboard mapping assumes a US layout.
 
+Launching Mac Connect again brings the existing window forward in the same Windows user session. It restores a minimized window and leaves the current Mac connection running.
+
 ## Connection mode
 
 **High Performance (HEVC)** is experimental. It is selected on launch when Windows has the NVIDIA CUDA and NVDEC driver DLLs. The GPU must support 8-bit HEVC 4:4:4 decoding. This was tested with an RTX 5090 and an Apple silicon Mac mini running macOS 27.0.1. No codec pack or CUDA Toolkit is required. Double-clicking a card uses the current selection.

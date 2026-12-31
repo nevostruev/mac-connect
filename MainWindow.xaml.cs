@@ -7,7 +7,7 @@ using System.Text;
 public partial class MainWindow : Window
 {
     [STAThread]
-    public static void Main() => new Application().Run(new MainWindow());
+    public static void Main() => SingleInstance.Run(()=>new MainWindow());
 
     Session? session;
     WriteableBitmap? bitmap;
