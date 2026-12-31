@@ -93,6 +93,7 @@ public partial class MainWindow : Window
                     StartDisplay(frame,mac);
                     Screen.Focus();
                 })));
+            Status.Text="Disconnected";
         }
         catch(Exception ex)
         {
