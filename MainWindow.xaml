@@ -104,12 +104,82 @@
      <TextBlock Text="Use a trusted network or verified SSH tunnel. Screen and input traffic are unencrypted and Mac identity is unverified." Opacity="0.76" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,0"/>
     </StackPanel>
    </ScrollViewer></Border>
-  </Grid><DockPanel Name="Desktop" Visibility="Collapsed">
-   <DockPanel DockPanel.Dock="Top" Margin="10,6">
-    <Button Name="Disconnect" DockPanel.Dock="Right" Content="Disconnect" Padding="12,4" Focusable="False"/>
-    <TextBlock VerticalAlignment="Center" Text="Ctrl → Command     •     Alt → Option     •     Right Ctrl → Control"/>
-   </DockPanel>
-   <Image Name="Screen" Stretch="Uniform" Focusable="True"/>
-  </DockPanel>
+  </Grid>  <Grid Name="Desktop" Visibility="Collapsed">
+   <Grid.Resources>
+    <Style x:Key="Tool" TargetType="Button">
+     <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+     <Setter Property="FontSize" Value="16"/>
+     <Setter Property="Foreground" Value="{Binding Foreground, ElementName=DestinationTitle}"/>
+     <Setter Property="Width" Value="40"/>
+     <Setter Property="Height" Value="32"/>
+     <Setter Property="Focusable" Value="False"/>
+     <Setter Property="Template">
+      <Setter.Value><ControlTemplate TargetType="Button">
+       <Border x:Name="ButtonFace" Background="Transparent" CornerRadius="5">
+        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+       </Border>
+       <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ButtonFace" Property="Background" Value="#28808080"/></Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter TargetName="ButtonFace" Property="Background" Value="#48808080"/></Trigger>
+       </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value>
+     </Setter>
+    </Style>
+    <Style x:Key="ExitTool" TargetType="Button" BasedOn="{StaticResource Tool}">
+     <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#EF5350"/></Trigger></Style.Triggers>
+    </Style>
+   </Grid.Resources>
+   <ScrollViewer Name="Viewport" Margin="0,44,0,0" Background="#101114" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled" Focusable="False">
+    <Grid><Image Name="Screen" Stretch="Uniform" Focusable="True"/></Grid>
+   </ScrollViewer>
+   <TextBlock Name="ResizeResult" IsHitTestVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="12" Foreground="White" Background="#CA171A20"/>
+   <Border Name="Stats" Visibility="Collapsed" IsHitTestVisible="False" Background="#D9161B24" CornerRadius="7" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12,56,12,0" Padding="12,8">
+    <TextBlock Name="Numbers" Foreground="White" FontFamily="Consolas" FontSize="13"/>
+   </Border>
+   <Border Name="Reveal" VerticalAlignment="Top" Height="5" Background="Transparent" Visibility="Collapsed"/>
+   <Border Name="Toolbar" Height="44" VerticalAlignment="Top" Background="Transparent" Padding="14,0,6,0">
+    <DockPanel>
+     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+      <Button Name="Keys" Style="{StaticResource Tool}" Content="&#xE765;" ToolTip="Keyboard mappings" AutomationProperties.Name="Keyboard mappings">
+       <Button.ContextMenu><ContextMenu>
+        <MenuItem Header="Left Ctrl → Command" IsEnabled="False"/>
+        <MenuItem Header="Right Ctrl → Control" IsEnabled="False"/>
+        <MenuItem Header="Alt → Option" IsEnabled="False"/>
+        <Separator/>
+        <MenuItem Header="Fullscreen" InputGestureText="F11" Click="ToggleFull"/>
+        <MenuItem Header="Performance" InputGestureText="Ctrl+Shift+F12" Click="ToggleStats"/>
+       </ContextMenu></Button.ContextMenu>
+      </Button>
+      <Button Name="Full" Content="&#xE740;" Style="{StaticResource Tool}" Click="ToggleFull" ToolTip="Fullscreen (F11)" AutomationProperties.Name="Toggle fullscreen"/>
+      <Button Name="More" Style="{StaticResource Tool}" Content="&#xE712;" ToolTip="Display options" AutomationProperties.Name="Display options">
+       <Button.ContextMenu><ContextMenu>
+        <MenuItem Name="Fit" Header="Fit to window" IsChecked="True" Click="ChangeView"/>
+        <MenuItem Name="Actual" Header="Actual size (100%)" Click="ChangeView"/>
+        <MenuItem Name="RemoteSize" Header="Remote resolution" IsEnabled="False">
+         <MenuItem Header="1280 × 720" Tag="1280,720" Click="ResizeRemote"/>
+         <MenuItem Header="1440 × 900" Tag="1440,900" Click="ResizeRemote"/>
+         <MenuItem Header="1920 × 1080" Tag="1920,1080" Click="ResizeRemote"/>
+         <MenuItem Header="2560 × 1440" Tag="2560,1440" Click="ResizeRemote"/>
+        </MenuItem>
+        <MenuItem Header="Scaling quality">
+         <MenuItem Name="Fast" Header="Fast" Click="Quality"/>
+         <MenuItem Name="Balanced" Header="Balanced" IsChecked="True" Click="Quality"/>
+         <MenuItem Name="Sharp" Header="High quality" Click="Quality"/>
+        </MenuItem>
+        <Separator/>
+        <MenuItem Name="ShowStats" Header="Performance" InputGestureText="Ctrl+Shift+F12" Click="ToggleStats"/>
+       </ContextMenu></Button.ContextMenu>
+      </Button>
+      <Button Name="Disconnect" Style="{StaticResource ExitTool}" Width="104" FontFamily="Segoe UI" FontSize="13" Content="Disconnect" ToolTip="Disconnect" AutomationProperties.Name="Disconnect"/>
+      <Border Width="1" Background="#40808080" Margin="6,10"/>
+      <Button Name="Minimize" Style="{StaticResource Tool}" Content="&#xE921;" ToolTip="Minimize" AutomationProperties.Name="Minimize"/>
+      <Button Name="Maximize" Style="{StaticResource Tool}" Content="&#xE922;" ToolTip="Maximize" AutomationProperties.Name="Maximize"/>
+      <Button Name="CloseApp" Style="{StaticResource ExitTool}" Content="&#xE8BB;" ToolTip="Close" AutomationProperties.Name="Close"/>
+     </StackPanel>
+     <Ellipse Width="9" Height="9" Fill="#24BF78" Margin="0,0,10,0" DockPanel.Dock="Left"/>
+     <TextBlock Name="DestinationTitle" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+    </DockPanel>
+   </Border>
+  </Grid>
  </Grid>
 </Window>

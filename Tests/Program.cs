@@ -8,10 +8,10 @@ using var listener=new TcpListener(IPAddress.Loopback,0);
 listener.Start();
 using var client=new Session();
 var password="test"u8.ToArray();
-bool started=false, drawn=false;
+FrameBuffer? desktop=null;
+bool benchmark=args.Contains("--bench");
 var run=client.Run("127.0.0.1",((IPEndPoint)listener.LocalEndpoint).Port,"demo",password,
-    (w,h)=>started=w==2 && h==1,
-    (x,y,w,h,data)=>drawn=x==1 && y==0 && w==1 && h==1 && data.SequenceEqual(new byte[]{1,2,3,0}));
+    (w,h,frame)=>desktop=frame);
 using var peer=await listener.AcceptTcpClientAsync();
 var s=peer.GetStream();
 s.ReadTimeout=5000;
@@ -36,12 +36,31 @@ var clear=aes.DecryptEcb(encrypted,PaddingMode.None);
 Check(clear.AsSpan().StartsWith("demo\0"u8) && clear.AsSpan(64).StartsWith("test\0"u8));
 s.Write(new byte[4]);
 Check(s.ReadByte()==1 && password.All(b=>b==0));
-s.Write([0,2,0,1]);
+if(benchmark) s.Write([5,0,2,208]); else s.Write([0,2,0,1]);
 s.Write(new byte[20]);
-Read(28);
+Read(20);
+Check(Read(28).SequenceEqual(new byte[]{2,0,0,6,0,0,0,1,0,0,0,16,0,0,0,5,0,0,0,0,255,255,254,204,255,255,255,33}));
+if(benchmark)
+{
+    Read(10);
+    var message=new byte[16+1280*720*4];
+    new byte[]{0,0,0,1,0,0,0,0,5,0,2,208}.CopyTo(message,0);
+    for(int i=0;i<5;i++) { s.Write(message); Read(10); }
+    var bytes=GC.GetTotalAllocatedBytes(true);
+    var timer=System.Diagnostics.Stopwatch.StartNew();
+    for(int i=0;i<100;i++) { s.Write(message); Read(10); }
+    Console.WriteLine($"100 raw 720p updates (loopback, no WPF): {timer.ElapsedMilliseconds} ms, {(GC.GetTotalAllocatedBytes(true)-bytes)/1000000.0:F2} MB allocated");
+    client.Dispose();
+    return;
+}
 Check(Read(10).SequenceEqual(new byte[]{3,0,0,0,0,0,0,2,0,1}));
 s.Write([0,0,0,1,0,1,0,0,0,1,0,1,0,0,0,0,1,2,3,0]);
-Check(Read(10)[1]==1 && started && drawn);
+Check(Read(10)[1]==1 && desktop!.Pixel(1,0)==0x30201);
+Console.WriteLine("TCP diagnostics"+client.RoundTrip());
+s.Write([0,0,0,1,0,0,0,0,0,2,0,1,255,255,254,204,1,0,0,0,0,0,0,7,0,0,0,0,0,2,0,1,0,0,0,0]);
+Read(10);
+client.Resize(1280,720);
+Check(Read(24).SequenceEqual(new byte[]{251,0,5,0,2,208,1,0,0,0,0,7,0,0,0,0,5,0,2,208,0,0,0,0}));
 client.Pointer(1,1,0);
 client.KeyEvent(97,true);
 Check(Read(14).SequenceEqual(new byte[]{5,1,0,1,0,0,4,1,0,0,0,0,0,97}));
@@ -92,6 +111,19 @@ Exception? failure=null;
 var previewTest=new Thread(()=>{
     try
     {
+        var target=new System.Windows.Media.Imaging.WriteableBitmap(1920,1080,96,96,System.Windows.Media.PixelFormats.Bgr32,null);
+        var display=new FrameBuffer(1920,1080);
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        for(int i=0;i<100;i++)
+        {
+            display.Put(1,1,1,1,[42]);
+            display.Put(1919,1079,1,1,[77]);
+            Check(display.Present(target));
+        }
+        Console.WriteLine($"100 sparse 1080p bitmap updates: {clock.ElapsedMilliseconds} ms");
+        var pixel=new int[1];
+        target.CopyPixels(new System.Windows.Int32Rect(1919,1079,1,1),pixel,4,0);
+        Check(pixel[0]==77 && !display.Present(target));
         var pixels=new byte[480*270*4];
         new Random(42).NextBytes(pixels);
         var source=System.Windows.Media.Imaging.BitmapSource.Create(480,270,96,96,
@@ -115,3 +147,6 @@ previewTest.Start();
 previewTest.Join();
 if(failure!=null) throw failure;
 Console.WriteLine("PASS: random IDs, preview scaling, reload and missing file");
+
+
+DecoderTests.Run();

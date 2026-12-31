@@ -81,7 +81,7 @@ sealed class Session : IDisposable
     }
 
     public async Task Run(string host, int port, string user, byte[] password,
-        Action<int,int> start, Action<int,int,int,int,byte[]> draw)
+        Action<int,int,FrameBuffer> start)
     {
         using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25)))
         using (timeout.Token.Register(Dispose))
@@ -99,42 +99,61 @@ sealed class Session : IDisposable
             height = ReadUInt16BigEndian(info.AsSpan(2));
             if (width* (long)height is 0 or > 33554432) throw new IOException("Unsupported display size.");
             await Skip(ReadInt32BigEndian(info.AsSpan(20)));
-            // Little-endian BGRX, raw rectangles only.
+            // Little-endian BGRX, prefer CopyRect and lossless compression.
             await stream.WriteAsync(new byte[]{0,0,0,0,32,24,0,1,0,255,0,255,0,255,16,8,0,0,0,0,
-                2,0,0,1,0,0,0,0});
+                2,0,0,6,0,0,0,1,0,0,0,16,0,0,0,5,0,0,0,0,255,255,254,204,255,255,255,33});
         }
-        start(width,height);
+        var frame=new FrameBuffer(width,height);
+        start(width,height,frame);
+        using var decoder=new RfbDecoder(stream,frame);
+        decoder.LayoutChanged=(w,h,next,display,error)=>{
+            width=w;
+            height=h;
+            screen=display;
+            LayoutChanged?.Invoke(w,h,next,display!=null,error);
+        };
         var writer = WriteLoop();
         try
         {
             Request(false);
             while(true)
             {
-                switch ((await Read(1))[0])
-                {
-                    case 2: continue; // Bell
-                    case 3:
-                        await Read(3);
-                        await Skip(ReadInt32BigEndian(await Read(4)));
-                        continue;
-                    case 0: break;
-                    default: throw new IOException("Unexpected server message.");
-                }
-                await Read(1);
-                int count = ReadUInt16BigEndian(await Read(2));
-                for(int i=0;i<count;i++)
-                {
-                    var rect = await Read(12);
-                    int x=ReadUInt16BigEndian(rect), y=ReadUInt16BigEndian(rect.AsSpan(2));
-                    int w=ReadUInt16BigEndian(rect.AsSpan(4)), h=ReadUInt16BigEndian(rect.AsSpan(6));
-                    if (ReadInt32BigEndian(rect.AsSpan(8))!=0 || x+w>width || y+h>height || w*h==0)
-                        throw new InvalidDataException("Invalid or unsupported screen rectangle.");
-                    draw(x,y,w,h,await Read(w*h*4));
-                }
-                Request(true);
+                decoder.Update();
+                Request(!decoder.Resized);
             }
         }
         finally { Dispose(); await writer; }
+    }
+
+    volatile RemoteScreen? screen;
+    internal Action<int,int,FrameBuffer,bool,int>? LayoutChanged {get;set;}
+
+    internal string RoundTrip()
+    {
+        try
+        {
+            // Windows SIO_TCP_INFO, version 0. RttUs is at offset 20.
+            byte[] result=new byte[128];
+            if(socket.Client?.IOControl(unchecked((int)0xD8000027),new byte[4],result)>=24)
+                return $"   RTT {ReadUInt32LittleEndian(result.AsSpan(20))/1000d:F1} ms";
+        }
+        catch(Exception ex) when(ex is SocketException or ObjectDisposedException or NotSupportedException) {}
+        return "";
+    }
+
+    internal void Resize(int w,int h)
+    {
+        var current=screen;
+        if(current==null) return;
+        var message=new byte[24];
+        message[0]=251;
+        message[6]=1;
+        WriteUInt16BigEndian(message.AsSpan(2),(ushort)w);
+        WriteUInt16BigEndian(message.AsSpan(4),(ushort)h);
+        WriteInt32BigEndian(message.AsSpan(8),current.Id);
+        message.AsSpan(2,4).CopyTo(message.AsSpan(16));
+        WriteInt32BigEndian(message.AsSpan(20),current.Flags);
+        Send(message);
     }
 
     async Task WriteLoop()

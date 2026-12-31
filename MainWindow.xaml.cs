@@ -18,7 +18,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         SetupLibrary();
-        Closing += (_,_)=>SavePreview();
+        SetupDesktop();
+        Closing += (_,_)=>{ Paint(null,EventArgs.Empty); SavePreview(); };
         Closed += (_,_)=>session?.Dispose();
         Connect.Click += async (_,_)=>await Open();
         Disconnect.Click += (_,_)=>Stop();
@@ -65,7 +66,7 @@ public partial class MainWindow : Window
         try
         {
             await Task.Run(()=>current.Run(host,port,user,password,
-                (w,h)=>Dispatcher.Invoke(()=>{
+                (w,h,frame)=>Dispatcher.Invoke(()=>{
                     if(current!=session) return;
                     if(pending!=null)
                     {
@@ -83,14 +84,15 @@ public partial class MainWindow : Window
                     Login.Visibility=Visibility.Collapsed;
                     Desktop.Visibility=Visibility.Visible;
                     Title=host+" · Mac Connect";
+                    StartDisplay(frame,mac);
                     Screen.Focus();
-                }),
-                (a,b,w,h,data)=>Dispatcher.Invoke(()=>{ bitmap!.WritePixels(new Int32Rect(a,b,w,h),data,w*4,0); hasFrame=true; })));
+                })));
         }
         catch(Exception ex) { Status.Text=session==null?"Disconnected":ex is System.IO.EndOfStreamException?"Mac closed the connection.":ex.Message; }
         finally
         {
             if(pending!=null) System.Security.Cryptography.CryptographicOperations.ZeroMemory(pending);
+            EndDisplay();
             SavePreview();
             current.Dispose();
             session=null;
@@ -154,6 +156,3 @@ public partial class MainWindow : Window
         session?.KeyEvent(symbol,down);
     }
 }
-
-
-

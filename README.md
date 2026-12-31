@@ -6,7 +6,11 @@ Enable Screen Sharing for your Mac account. Enter the Mac hostname, port (usuall
 
 Use a verified SSH tunnel for sensitive sessions. ARD type 30 does not verify server identity or encrypt subsequent display and input data. Do not expose port 5900 to the internet. Passwords are saved only when requested.
 
-Only raw framebuffer updates are supported. Reconnect after resolution changes. The loopback test uses synthetic credentials and does not establish compatibility with a real Mac.
+During a session, use F11 for fullscreen and move the pointer to the top edge to reveal the controls. The keyboard menu lists shortcuts. The display menu offers fit, physical 100% size and local scaling quality. Remote resolution requests require a server advertising a single screen through ExtendedDesktopSize. The server can decline a request.
+
+Ctrl+Shift+F12 toggles performance statistics. FPS counts draws with changed pixels. RTT is the TCP round trip when Windows reports it. Decode time excludes socket reads. Draw time measures bitmap writes. The server chooses among CopyRect, ZRLE, Hextile and raw. The overlay shows the last rectangle encoding.
+
+Run the optional 100-update raw 720p loopback benchmark with `dotnet run -c Release --project Tests -- --bench`. It excludes WPF rendering. The loopback test uses synthetic credentials and does not establish compatibility with a real Mac.
 
 Click **Refresh** in Nearby to browse local IPv4 networks for Bonjour screen sharing advertisements for about three seconds. Other VNC devices can appear. Selecting a result fills the host and port and clears the password. Confirm the destination before connecting. The app follows the Windows light or dark app mode.
 
