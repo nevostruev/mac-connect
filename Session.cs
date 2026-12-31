@@ -9,6 +9,7 @@ using static System.Buffers.Binary.BinaryPrimitives;
 
 sealed class Session : IDisposable
 {
+    internal Action<uint,byte[]?>? CursorChanged {get;set;}
     public bool HighPerformance { get; init; }
     readonly TcpClient socket = new() { NoDelay = true };
     readonly Channel<byte[]> queue = Channel.CreateBounded<byte[]>(1024);
@@ -101,7 +102,8 @@ sealed class Session : IDisposable
                         AppleStream.Run(socket,control,user,password,(w,h,frame)=>{
                             timeout.CancelAfter(Timeout.Infinite);
                             start(w,h,frame);
-                        },(w,h,frame)=>LayoutChanged?.Invoke(w,h,frame,false,0));
+                        },(w,h,frame)=>LayoutChanged?.Invoke(w,h,frame,false,0),
+                            (id,image)=>CursorChanged?.Invoke(id,image));
                     }
                     finally { Dispose(); await input; }
                     return;

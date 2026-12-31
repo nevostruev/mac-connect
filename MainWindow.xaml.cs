@@ -63,6 +63,10 @@ public partial class MainWindow : Window
         string? saveError=null;
         Library.IsEnabled=Fields.IsEnabled=false;
         var current = session = new Session { HighPerformance=ConnectionMode.SelectedIndex==1 };
+        using var cursors=new MacConnect.HP.CursorCache();
+        current.CursorChanged=(id,image)=>Dispatcher.InvokeAsync(()=>{
+            if(current==session) Screen.Cursor=cursors.Select(id,image);
+        });
         Password.Clear();
         Connect.Content="Cancel";
         Connect.IsDefault=false;
@@ -112,6 +116,7 @@ public partial class MainWindow : Window
             held.Clear();
             mask=0;
             Screen.ReleaseMouseCapture();
+            Screen.Cursor=null;
             Screen.Source=bitmap=null;
             Desktop.Visibility=Visibility.Collapsed;
             Login.Visibility=Visibility.Visible;

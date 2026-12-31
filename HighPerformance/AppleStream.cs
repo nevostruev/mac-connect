@@ -44,7 +44,7 @@ internal static class AppleStream
     // Keep CUDA callbacks and video mapping on one worker. The sender uses
     // its own TCP writer, so input need not wait for a new video frame.
     public static void Run(TcpClient client,AppleControl control,string user,byte[] password,
-        Action<int,int,FrameBuffer> start,Action<int,int,FrameBuffer> resize)
+        Action<int,int,FrameBuffer> start,Action<int,int,FrameBuffer> resize,Action<uint,byte[]?> cursorChanged)
     {
         var socket=client.Client ?? throw new ObjectDisposedException(nameof(client));
         var local=(IPEndPoint)socket.LocalEndPoint!;
@@ -76,7 +76,15 @@ internal static class AppleStream
         byte[] packet=offer.Build();
         try { control.Send(packet); }
         finally { CryptographicOperations.ZeroMemory(packet); }
-        control.Send([3,0,0,0,0,0,255,255,255,255]);
+        using var cursors=new AppleCursor(cursorChanged);
+        void RequestCursor(bool full)
+        {
+            if(full) control.Send([3,0,0,0,0,0,255,255,255,255]);
+            else control.Send([3,1,0,0,0,0,0,1,0,1]);
+        }
+        RequestCursor(true);
+        long nextCursor=Environment.TickCount64+100;
+        long lastFullRequest=0;
 
         var hevc=new HevcPackets((data,size,timestamp)=>{
             started=Stopwatch.GetTimestamp();
@@ -110,6 +118,18 @@ internal static class AppleStream
                 if(msg.Length>=20 && msg[0]==0 && ReadInt32BigEndian(msg.AsSpan(12))==1010
                     && ReadUInt16BigEndian(msg.AsSpan(18))==3)
                     throw new IOException("The Mac declined High Performance. Select Standard.");
+                if(cursors.Update(msg) && now-lastFullRequest>=500)
+                {
+                    RequestCursor(true);
+                    lastFullRequest=now;
+                    nextCursor=now+100;
+                }
+            }
+            // Keep cursor metadata flowing without requesting a second video stream.
+            if(now>=nextCursor)
+            {
+                RequestCursor(false);
+                nextCursor=now+50;
             }
             reorder.Flush(now);
             if(!video.Client.Poll(5000,SelectMode.SelectRead)) continue;

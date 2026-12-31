@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Numerics;
 
+CursorTests.Run();
 VideoTests.Run();
 using var listener=new TcpListener(IPAddress.Loopback,0);
 listener.Start();
