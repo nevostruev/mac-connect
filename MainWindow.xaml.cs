@@ -17,17 +17,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        Browse.Click += async (_,_)=>await FindComputers();
-        Computers.SelectionChanged += (_,_)=>{
-            if(Computers.SelectedItem is not Computer computer) return;
-            Host.Text=computer.Host;
-            Port.Text=computer.Port.ToString();
-            Password.Clear();
-            Computers.Visibility=Visibility.Collapsed;
-            Status.Text="Verify the destination before signing in.";
-            if(User.Text.Length==0) User.Focus(); else Password.Focus();
-        };
-        Loaded += (_,_)=>Host.Focus();
+        SetupLibrary();
+        Closing += (_,_)=>SavePreview();
         Closed += (_,_)=>session?.Dispose();
         Connect.Click += async (_,_)=>await Open();
         Disconnect.Click += (_,_)=>Stop();
@@ -40,25 +31,6 @@ public partial class MainWindow : Window
         Screen.PreviewKeyUp += (_,e)=>KeyboardEvent(e,false);
     }
 
-    async Task FindComputers()
-    {
-        Browse.IsEnabled=Connect.IsEnabled=false;
-        Computers.Visibility=Visibility.Collapsed;
-        Computers.ItemsSource=null;
-        Status.Text="Looking for shared screens on this network…";
-        try
-        {
-            var found=await Task.Run(Discovery.Find).WaitAsync(TimeSpan.FromSeconds(10));
-            Computers.ItemsSource=found;
-            Computers.Visibility=found.Count>0 ? Visibility.Visible : Visibility.Collapsed;
-            Status.Text=found.Count>0 ? "Select a computer to fill in its address and port."
-                : "No shared screens found. Check Screen Sharing or enter the address manually.";
-        }
-        catch(TimeoutException) { Status.Text="Discovery timed out. Try again or enter the address manually."; }
-        catch(Exception ex) { Status.Text="Discovery failed. "+ex.GetBaseException().Message; }
-        finally { Browse.IsEnabled=Connect.IsEnabled=true; }
-    }
-
     void Stop()
     {
         Connect.IsEnabled=false; session?.Dispose();
@@ -69,12 +41,21 @@ public partial class MainWindow : Window
     {
         if(session!=null) { Stop(); return; }
         if(!int.TryParse(Port.Text,out int port) || port is <1 or >65535 ||
-           string.IsNullOrWhiteSpace(Host.Text) || string.IsNullOrWhiteSpace(User.Text) || Password.Password.Length==0)
-        { Status.Text="Enter a host, valid port, username and password."; return; }
-        Browse.IsEnabled=false;
-        Computers.Visibility=Visibility.Collapsed;
+           string.IsNullOrWhiteSpace(Host.Text) || string.IsNullOrWhiteSpace(User.Text))
+        { Status.Text="Enter a host, valid port and username."; return; }
+        var account=Account();
+        var typed=Password.Password.Length>0;
+        bool remember=Remember.IsChecked==true;
+        if(!typed && (account==null || !remember))
+        { Status.Text="Enter a password."; Password.Focus(); return; }
+        byte[] password;
+        try { password=typed ? Encoding.UTF8.GetBytes(Password.Password) : Vault.Read(account!); }
+        catch(Exception ex) { Status.Text=ex.Message; return; }
+        var pending=typed && remember ? password.ToArray() : null;
+        var mac=Destination(port);
+        string? saveError=null;
+        Library.IsEnabled=Fields.IsEnabled=false;
         var current = session = new Session();
-        var password = Encoding.UTF8.GetBytes(Password.Password);
         Password.Clear();
         Connect.Content="Cancel";
         Connect.IsDefault=false;
@@ -85,6 +66,18 @@ public partial class MainWindow : Window
         {
             await Task.Run(()=>current.Run(host,port,user,password,
                 (w,h)=>Dispatcher.Invoke(()=>{
+                    if(current!=session) return;
+                    if(pending!=null)
+                    {
+                        try
+                        {
+                            account??=Vault.Create(mac,user);
+                            Vault.Save(account,pending);
+                        }
+                        catch(Exception ex) { account=null; saveError="Could not remember account. "+ex.Message; }
+                        finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(pending); }
+                    }
+                    previewAccount=remember ? account : null;
                     bitmap=new(w,h,96,96,PixelFormats.Bgr32,null);
                     Screen.Source=bitmap;
                     Login.Visibility=Visibility.Collapsed;
@@ -92,11 +85,13 @@ public partial class MainWindow : Window
                     Title=host+" · Mac Connect";
                     Screen.Focus();
                 }),
-                (a,b,w,h,data)=>Dispatcher.Invoke(()=>bitmap!.WritePixels(new Int32Rect(a,b,w,h),data,w*4,0))));
+                (a,b,w,h,data)=>Dispatcher.Invoke(()=>{ bitmap!.WritePixels(new Int32Rect(a,b,w,h),data,w*4,0); hasFrame=true; })));
         }
         catch(Exception ex) { Status.Text=session==null?"Disconnected":ex is System.IO.EndOfStreamException?"Mac closed the connection.":ex.Message; }
         finally
         {
+            if(pending!=null) System.Security.Cryptography.CryptographicOperations.ZeroMemory(pending);
+            SavePreview();
             current.Dispose();
             session=null;
             held.Clear();
@@ -107,7 +102,9 @@ public partial class MainWindow : Window
             Login.Visibility=Visibility.Visible;
             Title="Mac Connect";
             Connect.Content="Connect";
-            Browse.IsEnabled=Connect.IsEnabled=true; Connect.IsDefault=true;
+            Library.IsEnabled=Fields.IsEnabled=Connect.IsEnabled=true;
+            RefreshCards();
+            if(saveError!=null) Status.Text=saveError; Connect.IsDefault=true;
             Password.Focus();
         }
     }
@@ -157,5 +154,6 @@ public partial class MainWindow : Window
         session?.KeyEvent(symbol,down);
     }
 }
+
 
 

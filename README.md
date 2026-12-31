@@ -4,10 +4,21 @@ Windows desktop prototype for macOS Screen Sharing. Requires the .NET 10 Desktop
 
 Enable Screen Sharing for your Mac account. Enter the Mac hostname, port (usually 5900), short username and password. Left Ctrl sends Command, right Ctrl sends Control and Alt sends Option. Keyboard mapping assumes a US layout.
 
-Use a verified SSH tunnel for sensitive sessions. ARD type 30 does not verify server identity or encrypt subsequent display and input data. Do not expose port 5900 to the internet. The app does not save passwords.
+Use a verified SSH tunnel for sensitive sessions. ARD type 30 does not verify server identity or encrypt subsequent display and input data. Do not expose port 5900 to the internet. Passwords are saved only when requested.
 
 Only raw framebuffer updates are supported. Reconnect after resolution changes. The loopback test uses synthetic credentials and does not establish compatibility with a real Mac.
 
-Click **Find** to browse local IPv4 networks for Bonjour screen sharing advertisements for about three seconds. Other VNC devices can appear. Selecting a result fills the host and port and clears the password. Confirm the destination before connecting. The app follows the Windows light or dark app mode.
+Click **Refresh** in Nearby to browse local IPv4 networks for Bonjour screen sharing advertisements for about three seconds. Other VNC devices can appear. Selecting a result fills the host and port and clears the password. Confirm the destination before connecting. The app follows the Windows light or dark app mode.
 
 Run the optional live discovery check with `dotnet run --project Tests -- --discover`.
+
+## Nearby and Saved
+
+Nearby starts a local Bonjour search on launch. Refresh repeats it. Select a Mac and check **Remember password on this PC** to save the account after a successful login. Saved supports separate accounts on the same Mac. A single matching account is offered automatically in Nearby. Matching compares the network address, port and advertised hostname. An address change can require another login. Discovery cannot authenticate a device.
+
+Windows Credential Manager holds the connection details and password under a random MacConnect/ GUID. Changing a saved password keeps the ID. Other processes running as your Windows user may be able to read generic credentials.
+
+On disconnect or normal window close, remembered sessions cache a blurred 48 × 27 PNG in %TEMP%\MacConnect. These files are unencrypted and disposable. Forget account removes the credential and attempts to remove the preview. Missing previews are recreated after a later session.
+
+Run the optional Credential Manager integration test with dotnet run --project Tests -- --vault. It creates two temporary accounts and removes them after the test.
+

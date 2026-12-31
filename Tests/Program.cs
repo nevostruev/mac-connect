@@ -1,3 +1,4 @@
+using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -55,10 +56,60 @@ byte[] response=[..query,
     192,12,0,12,0,1,0,0,0,60,0,6,3,77,97,99,192,12,
     192,45,0,33,0,1,0,0,0,60,0,12,0,0,0,0,23,13,3,109,97,99,192,22,
     192,69,0,1,0,1,0,0,0,60,0,4,192,0,2,1];
-Check(Discovery.Resolve(Discovery.Parse(response)).Single()==new Computer("Mac","192.0.2.1",5901));
+Check(Discovery.Resolve(Discovery.Parse(response)).Single()==new Computer("Mac","192.0.2.1",5901,"mac.local"));
 Check(!Discovery.Resolve([]).Any());
 response[33]=192; response[34]=33;
 try { Discovery.Parse(response); throw new Exception("Accepted DNS cycle"); }
 catch(InvalidDataException) {}
 Console.WriteLine("PASS: compressed Bonjour reply, empty results, cycle rejection");
 if(args.Contains("--discover")) Console.WriteLine($"Bonjour results: {(await Discovery.Find()).Count}");
+
+var machine=new Computer("Test Mac","192.0.2.1",5901,"mac.local");
+var account=Vault.Create(machine,"test");
+Check(account.Matches(machine with {Name="Renamed"}));
+Check(!account.Matches(machine with {Host="192.0.2.2"}));
+Check(!account.Matches(machine with {Port=5900}));
+Check(!account.Matches(machine with {ServiceHost="other.local"}));
+if(args.Contains("--vault"))
+{
+    var second=Vault.Create(machine,"second");
+    try
+    {
+        Vault.Save(account,"sample"u8.ToArray());
+        Vault.Save(second,"sample2"u8.ToArray());
+        Check(Vault.List().Contains(account) && Vault.List().Contains(second));
+        Vault.Save(account,"updated"u8.ToArray());
+        Check(Vault.Read(account).AsSpan().SequenceEqual("updated"u8));
+        Check(Vault.Read(second).AsSpan().SequenceEqual("sample2"u8));
+    }
+    finally { Vault.Forget(account); Vault.Forget(second); }
+    Check(!Vault.List().Contains(account) && !Vault.List().Contains(second));
+    Console.WriteLine("PASS: Credential Manager save, enumerate, update, isolate and forget");
+}
+
+Check(Vault.Create(machine,"test").Target!=account.Target);
+Exception? failure=null;
+var previewTest=new Thread(()=>{
+    try
+    {
+        var pixels=Enumerable.Repeat((byte)200,96*54*4).ToArray();
+        var source=System.Windows.Media.Imaging.BitmapSource.Create(96,54,96,96,
+            System.Windows.Media.PixelFormats.Bgr32,null,pixels,96*4);
+        Check(PreviewCache.Load(account)==null);
+        PreviewCache.Save(account,source);
+        var preview=PreviewCache.Load(account);
+        Check(preview is {PixelWidth:48,PixelHeight:27});
+        var sample=new byte[48*27*4];
+        preview!.CopyPixels(sample,48*4,0);
+        Check(sample[0]>150);
+        PreviewCache.Remove(account);
+        Check(PreviewCache.Load(account)==null);
+    }
+    catch(Exception ex) { failure=ex; }
+    finally { PreviewCache.Remove(account); }
+});
+previewTest.SetApartmentState(ApartmentState.STA);
+previewTest.Start();
+previewTest.Join();
+if(failure!=null) throw failure;
+Console.WriteLine("PASS: random IDs, preview scaling, reload and missing file");

@@ -5,7 +5,7 @@ using System.Text;
 using System.IO;
 using static System.Buffers.Binary.BinaryPrimitives;
 
-internal sealed record Computer(string Name, string Host, int Port)
+internal sealed record Computer(string Name, string Host, int Port, string ServiceHost="")
 {
     public override string ToString() => $"{Name}   ·   {Host}   ·   {Port}";
 }
@@ -109,7 +109,7 @@ internal static class Discovery
             var srv=records.FirstOrDefault(r=>r.Type==Srv && Names.Equals(r.Name,ptr.Value) && r.Port>0);
             if(srv==null || !srv.Value.EndsWith(".local",StringComparison.OrdinalIgnoreCase)) continue;
             var address=records.FirstOrDefault(r=>r.Type==A && Names.Equals(r.Name,srv.Value));
-            yield return new(ptr.Value[..^(Service.Length+1)],address?.Value??srv.Value,srv.Port);
+            yield return new(ptr.Value[..^(Service.Length+1)],address?.Value??srv.Value,srv.Port,srv.Value);
         }
     }
 
@@ -173,3 +173,4 @@ internal static class Discovery
             .Distinct().OrderBy(c=>c.Name,Names).ToList();
     }
 }
+
