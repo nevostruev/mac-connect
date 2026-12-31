@@ -1,4 +1,4 @@
-<Window x:Class="MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Mac Connect" Width="960" Height="640" MinWidth="520" MinHeight="470" WindowStartupLocation="CenterScreen" Background="#101722" Foreground="White" FontFamily="Segoe UI" FontSize="14">
+<Window x:Class="MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Mac Connect" Width="960" Height="640" MinWidth="520" MinHeight="470" WindowStartupLocation="CenterScreen" ThemeMode="System" FontFamily="Segoe UI" FontSize="14">
  <Window.Resources>
   <Style TargetType="Control" x:Key="Field">
    <Setter Property="Padding" Value="8,6"/>
@@ -6,21 +6,23 @@
   </Style>
  </Window.Resources>
  <Grid>
-  <StackPanel Name="Login" Width="360" VerticalAlignment="Center">
+  <ScrollViewer Name="Login" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Center"><StackPanel Width="410" Margin="0,18">
    <TextBlock Text="Mac Connect" FontSize="28" FontWeight="SemiBold"/>
-   <TextBlock Text="Use a trusted network or a verified SSH tunnel. The connection does not verify the Mac or encrypt screen and input traffic." Foreground="#FFD598" TextWrapping="Wrap" Margin="0,8,0,18"/>
+   <TextBlock Text="Use a trusted network or a verified SSH tunnel. The connection does not verify the Mac or encrypt screen and input traffic." Opacity="0.8" TextWrapping="Wrap" Margin="0,8,0,18"/>
    <DockPanel>
     <StackPanel DockPanel.Dock="Right" Width="80" Margin="10,0,0,0">
      <TextBlock Text="Port"/><TextBox Name="Port" Text="5900" Style="{StaticResource Field}"/>
     </StackPanel>
+    <Button Name="Browse" DockPanel.Dock="Right" Content="Find" Margin="10,23,0,12" Padding="14,5" ToolTip="Find nearby screen sharing computers"/>
     <StackPanel><TextBlock Text="Mac hostname or IP address"/><TextBox Name="Host" Style="{StaticResource Field}"/></StackPanel>
    </DockPanel>
+   <ListBox Name="Computers" MaxHeight="116" Visibility="Collapsed" Margin="0,0,0,12" AutomationProperties.Name="Discovered computers"/>
    <TextBlock Text="Mac username"/><TextBox Name="User" Style="{StaticResource Field}"/>
    <TextBlock Text="Password"/><PasswordBox Name="Password" Style="{StaticResource Field}"/>
-   <Button Name="Connect" IsDefault="True" Content="Connect" Background="#8AD7FF" BorderThickness="0" Padding="9" FontWeight="SemiBold"/>
-   <TextBlock Name="Status" Foreground="#FFC5AF" TextWrapping="Wrap" Margin="0,10,0,0"/>
+   <Button Name="Connect" IsDefault="True" Content="Connect" Style="{DynamicResource AccentButtonStyle}" Padding="9" FontWeight="SemiBold"/>
+   <TextBlock Name="Status"  TextWrapping="Wrap" Margin="0,10,0,0"/>
   </StackPanel>
-  <DockPanel Name="Desktop" Visibility="Collapsed">
+  </ScrollViewer><DockPanel Name="Desktop" Visibility="Collapsed">
    <DockPanel DockPanel.Dock="Top" Margin="10,6">
     <Button Name="Disconnect" DockPanel.Dock="Right" Content="Disconnect" Padding="12,4" Focusable="False"/>
     <TextBlock VerticalAlignment="Center" Text="Ctrl → Command     •     Alt → Option     •     Right Ctrl → Control"/>
@@ -29,3 +31,4 @@
   </DockPanel>
  </Grid>
 </Window>
+

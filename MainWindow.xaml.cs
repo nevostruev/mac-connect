@@ -17,6 +17,16 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Browse.Click += async (_,_)=>await FindComputers();
+        Computers.SelectionChanged += (_,_)=>{
+            if(Computers.SelectedItem is not Computer computer) return;
+            Host.Text=computer.Host;
+            Port.Text=computer.Port.ToString();
+            Password.Clear();
+            Computers.Visibility=Visibility.Collapsed;
+            Status.Text="Verify the destination before signing in.";
+            if(User.Text.Length==0) User.Focus(); else Password.Focus();
+        };
         Loaded += (_,_)=>Host.Focus();
         Closed += (_,_)=>session?.Dispose();
         Connect.Click += async (_,_)=>await Open();
@@ -28,6 +38,25 @@ public partial class MainWindow : Window
         Screen.MouseWheel += (_,e)=>{ Move(e); session?.Pointer(mask|(e.Delta>0?8:16),x,y); session?.Pointer(mask,x,y); };
         Screen.PreviewKeyDown += (_,e)=>KeyboardEvent(e,true);
         Screen.PreviewKeyUp += (_,e)=>KeyboardEvent(e,false);
+    }
+
+    async Task FindComputers()
+    {
+        Browse.IsEnabled=Connect.IsEnabled=false;
+        Computers.Visibility=Visibility.Collapsed;
+        Computers.ItemsSource=null;
+        Status.Text="Looking for shared screens on this network…";
+        try
+        {
+            var found=await Task.Run(Discovery.Find).WaitAsync(TimeSpan.FromSeconds(10));
+            Computers.ItemsSource=found;
+            Computers.Visibility=found.Count>0 ? Visibility.Visible : Visibility.Collapsed;
+            Status.Text=found.Count>0 ? "Select a computer to fill in its address and port."
+                : "No shared screens found. Check Screen Sharing or enter the address manually.";
+        }
+        catch(TimeoutException) { Status.Text="Discovery timed out. Try again or enter the address manually."; }
+        catch(Exception ex) { Status.Text="Discovery failed. "+ex.GetBaseException().Message; }
+        finally { Browse.IsEnabled=Connect.IsEnabled=true; }
     }
 
     void Stop()
@@ -42,6 +71,8 @@ public partial class MainWindow : Window
         if(!int.TryParse(Port.Text,out int port) || port is <1 or >65535 ||
            string.IsNullOrWhiteSpace(Host.Text) || string.IsNullOrWhiteSpace(User.Text) || Password.Password.Length==0)
         { Status.Text="Enter a host, valid port, username and password."; return; }
+        Browse.IsEnabled=false;
+        Computers.Visibility=Visibility.Collapsed;
         var current = session = new Session();
         var password = Encoding.UTF8.GetBytes(Password.Password);
         Password.Clear();
@@ -76,7 +107,7 @@ public partial class MainWindow : Window
             Login.Visibility=Visibility.Visible;
             Title="Mac Connect";
             Connect.Content="Connect";
-            Connect.IsEnabled=true; Connect.IsDefault=true;
+            Browse.IsEnabled=Connect.IsEnabled=true; Connect.IsDefault=true;
             Password.Focus();
         }
     }
@@ -126,4 +157,5 @@ public partial class MainWindow : Window
         session?.KeyEvent(symbol,down);
     }
 }
+
 

@@ -47,3 +47,18 @@ Check(Read(14).SequenceEqual(new byte[]{5,1,0,1,0,0,4,1,0,0,0,0,0,97}));
 s.Write([0,0,0,1,0,2,0,0,0,1,0,1,0,0,0,0]);
 try { await run.WaitAsync(TimeSpan.FromSeconds(5)); throw new Exception("Accepted invalid rectangle"); }
 catch(InvalidDataException) { Console.WriteLine("PASS: ARD, raw frame, input, bounds rejection"); }
+
+var query=Discovery.Question("_rfb._tcp.local",12);
+query[2]=132;
+query[7]=3;
+byte[] response=[..query,
+    192,12,0,12,0,1,0,0,0,60,0,6,3,77,97,99,192,12,
+    192,45,0,33,0,1,0,0,0,60,0,12,0,0,0,0,23,13,3,109,97,99,192,22,
+    192,69,0,1,0,1,0,0,0,60,0,4,192,0,2,1];
+Check(Discovery.Resolve(Discovery.Parse(response)).Single()==new Computer("Mac","192.0.2.1",5901));
+Check(!Discovery.Resolve([]).Any());
+response[33]=192; response[34]=33;
+try { Discovery.Parse(response); throw new Exception("Accepted DNS cycle"); }
+catch(InvalidDataException) {}
+Console.WriteLine("PASS: compressed Bonjour reply, empty results, cycle rejection");
+if(args.Contains("--discover")) Console.WriteLine($"Bonjour results: {(await Discovery.Find()).Count}");
