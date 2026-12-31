@@ -46,6 +46,18 @@ public partial class MainWindow
         };
     }
 
+    async void ConnectCard(object sender,System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if(e.ChangedButton!=System.Windows.Input.MouseButton.Left || !Library.IsEnabled ||
+           session!=null || sender is not System.Windows.Controls.ListBoxItem
+           { IsSelected:true, Content:Card { Account: not null } card }) return;
+
+        e.Handled=true;
+        // Use the clicked account even if the user edited the form after selection.
+        SelectCard(card);
+        if(Account()==card.Account) await Open();
+    }
+
     void AddressChanged()
     {
         if(filling) return;

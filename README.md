@@ -18,7 +18,7 @@ Run the optional live discovery check with `dotnet run --project Tests -- --disc
 
 ## Nearby and Saved
 
-Nearby starts a local Bonjour search on launch. Refresh repeats it. Select a Mac and check **Remember password on this PC** to save the account after a successful login. Saved supports separate accounts on the same Mac. A single matching account is offered automatically in Nearby. Matching compares the network address, port and advertised hostname. An address change can require another login. Discovery cannot authenticate a device.
+Nearby starts a local Bonjour search on launch. Refresh repeats it. Select a Mac and check **Remember password on this PC** to save the account after a successful login. Saved supports separate accounts on the same Mac. Double-click a Saved card to connect immediately. Nearby supports the same shortcut when exactly one saved account matches. A single click fills the form. Matching compares the network address, port and advertised hostname. An address change can require another login. Discovery cannot authenticate a device.
 
 Windows Credential Manager holds the connection details and password under a random MacConnect/ GUID. Changing a saved password keeps the ID. Other processes running as your Windows user may be able to read generic credentials.
 
