@@ -41,7 +41,22 @@ static class CursorTests
         zlib.Write(raw);
         zlib.Flush();
         byte[] second=Message(1001,compressed.ToArray()[split..]);
+        // Transparent blue beside opaque red must never produce a blue fringe.
+        byte[] edge=[0,0,255,0,255,0,0,0,255,0];
+        var smooth=AppleCursor.Resample(edge,2,1,4,1);
+        Check(smooth[16]==255 && smooth[17] is >127 and <255 && smooth[18] is >0 and <128 && smooth[19]==0);
+        Check(smooth[4]==0 && smooth[6]==255 && smooth[8]==0 && smooth[10]==255);
+        var small=AppleCursor.Resample(edge,2,1,1,1);
+        Check(small[4] is 127 or 128 && small[0]==0 && small[2]==255);
+
         using var cache=new CursorCache();
+        byte[]? scaled=null;
+        using var scaledDecoder=new AppleCursor((_,image)=>scaled=image,48);
+        scaledDecoder.Update(store);
+        Check(scaled!=null && scaled[6]==48 && scaled[7]==48);
+        Check(ReadUInt16LittleEndian(scaled.AsSpan(10))==5 && ReadUInt16LittleEndian(scaled.AsSpan(12))==14);
+        Check(cache.Select(55,scaled)!=null);
+        Console.WriteLine("PASS: antialiased cursor scaling, transparency and scaled hotspot");
         System.Windows.Input.Cursor? selected=null;
         int changes=0;
         using var decoder=new AppleCursor((id,image)=>{

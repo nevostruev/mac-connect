@@ -76,7 +76,7 @@ internal static class AppleStream
         byte[] packet=offer.Build();
         try { control.Send(packet); }
         finally { CryptographicOperations.ZeroMemory(packet); }
-        using var cursors=new AppleCursor(cursorChanged);
+        using var cursors=new AppleCursor(cursorChanged,AppleCursor.SystemSize);
         void RequestCursor(bool full)
         {
             if(full) control.Send([3,0,0,0,0,0,255,255,255,255]);

@@ -193,6 +193,19 @@
      <TextBlock Name="DestinationTitle" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
     </DockPanel>
    </Border>
+   <!-- Overlay the frame so the fitted desktop keeps its native pixel size. -->
+   <Border Name="SessionOutline" BorderBrush="#B0808792" IsHitTestVisible="False"
+           SnapsToDevicePixels="True" BorderThickness="1">
+    <Border.Style>
+     <Style TargetType="Border">
+      <Style.Triggers>
+       <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
+        <Setter Property="Visibility" Value="Collapsed"/>
+       </DataTrigger>
+      </Style.Triggers>
+     </Style>
+    </Border.Style>
+   </Border>
   </Grid>
  </Grid>
 </Window>

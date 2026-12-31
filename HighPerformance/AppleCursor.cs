@@ -1,14 +1,19 @@
 using System.IO;
 using System.IO.Compression;
 using System.Windows.Input;
+using System.Runtime.InteropServices;
 using static System.Buffers.Binary.BinaryPrimitives;
 
 namespace MacConnect.HP;
 
 // Apple CursorImage (1104). A zero-length payload selects a session-local ID.
 // Keep the inflater alive for senders that sync-flush between images.
-internal sealed class AppleCursor(Action<uint,byte[]?> changed) : IDisposable
+internal sealed class AppleCursor(Action<uint,byte[]?> changed,int targetSize=0) : IDisposable
 {
+    [DllImport("user32.dll")]
+    static extern int GetSystemMetrics(int index);
+    internal static int SystemSize=>Math.Clamp(GetSystemMetrics(13),1,256); // SM_CXCURSOR
+
     readonly MemoryStream input=new();
     ZLibStream? inflater;
 
@@ -79,6 +84,19 @@ internal sealed class AppleCursor(Action<uint,byte[]?> changed) : IDisposable
             return null;
         }
 
+        int longest=Math.Max(w,h);
+        if(targetSize is >0 and <=256 && targetSize!=longest)
+        {
+            int width=Math.Max(1,(w*targetSize+longest/2)/longest);
+            int height=Math.Max(1,(h*targetSize+longest/2)/longest);
+            data=Resample(data,w,h,width,height);
+            x=Math.Min(width-1,(x*width+w/2)/w);
+            y=Math.Min(height-1,(y*height+h/2)/h);
+            w=width;
+            h=height;
+            count=w*h;
+        }
+
         // Construct a single-image Windows CUR with a bottom-up 32-bit DIB
         // and DWORD-aligned transparency mask. Zero encodes dimension 256.
         int stride=((w+31)/32)*4;
@@ -113,6 +131,57 @@ internal sealed class AppleCursor(Action<uint,byte[]?> changed) : IDisposable
         writer.Write(mask);
         return visible ? file.ToArray() : null;
     }
+
+    // Catmull-Rom interpolation. Widen the filter for downsampling and
+    // weight colors by coverage so transparent pixels cannot tint edges.
+    static double Weight(double distance)
+    {
+        double t=Math.Abs(distance);
+        if(t>=2) return 0;
+        return t<1 ? 1+t*t*(1.5*t-2.5) : 0.5*(2-t)*(2-t)*(1-t);
+    }
+
+    internal static byte[] Resample(byte[] source,int w,int h,int width,int height)
+    {
+        int count=width*height;
+        byte[] result=new byte[count*5];
+        double sx=(double)w/width,sy=(double)h/height;
+        double fx=Math.Max(1,sx),fy=Math.Max(1,sy);
+        static byte Channel(double value)=>(byte)Math.Clamp(Math.Round(value),0,255);
+        for(int row=0;row<height;row++)
+        {
+            double y=(row+.5)*sy-.5;
+            for(int col=0;col<width;col++)
+            {
+                double x=(col+.5)*sx-.5;
+                double total=0,a=0,b=0,g=0,r=0;
+                for(int j=(int)Math.Ceiling(y-2*fy);j<y+2*fy;j++)
+                {
+                    double wy=Weight((y-j)/fy);
+                    int line=Math.Clamp(j,0,h-1)*w;
+                    for(int i=(int)Math.Ceiling(x-2*fx);i<x+2*fx;i++)
+                    {
+                        int p=line+Math.Clamp(i,0,w-1);
+                        double weight=wy*Weight((x-i)/fx);
+                        double coverage=weight*source[4*w*h+p];
+                        total+=weight;
+                        a+=coverage;
+                        b+=coverage*source[4*p];
+                        g+=coverage*source[4*p+1];
+                        r+=coverage*source[4*p+2];
+                    }
+                }
+                int dst=row*width+col;
+                byte alpha=Channel(a/total);
+                if(alpha==0) continue;
+                result[4*count+dst]=alpha;
+                result[4*dst]=Channel(b/a);
+                result[4*dst+1]=Channel(g/a);
+                result[4*dst+2]=Channel(r/a);
+            }
+        }
+        return result;
+    }
 }
 
 // Confined to the WPF dispatcher. Never change the system-wide cursor.
@@ -124,7 +193,7 @@ internal sealed class CursorCache : IDisposable
         if(image==null) return cache.GetValueOrDefault(id);
         using var stream=new MemoryStream(image);
         Cursor cursor;
-        try { cursor=new Cursor(stream,true); }
+        try { cursor=new Cursor(stream,scaleWithDpi:false); }
         catch(Exception ex) when(ex is ArgumentException or IOException or System.ComponentModel.Win32Exception)
         { return null; }
         if(cache.Remove(id,out var previous)) previous.Dispose();
