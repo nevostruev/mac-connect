@@ -1,3 +1,9 @@
 # Mac Connect workflow
 
 After completing each feature or fix, run the relevant tests, commit the changes, and push to GitHub. Verify that the remote branch matches the local commit. If a test or push fails, report what remains unresolved.
+
+## Windows release builds
+
+From the repository root, use the .NET 10 SDK to run `dotnet publish -c Release`. Keep the project's Windows x64 single-file settings (`PublishSingleFile=true`, `SelfContained=false`). Use the installed .NET 10 Desktop Runtime. Skip self-contained builds unless the user explicitly requests one.
+
+Verify that the publish folder contains only `MacConnect.exe`. Use `bin/Release/net10.0-windows/win-x64/publish/MacConnect.exe` when launching or sharing the release build.
