@@ -4,11 +4,21 @@ Windows desktop prototype for macOS Screen Sharing. The small build requires the
 
 Enable Screen Sharing for your Mac account. Enter the Mac hostname, port (usually 5900), short username and password. Left Ctrl sends Command, right Ctrl sends Control and Alt sends Option. Keyboard mapping assumes a US layout.
 
-Use a verified SSH tunnel for sensitive sessions. ARD type 30 does not verify server identity or encrypt subsequent display and input data. Do not expose port 5900 to the internet. Passwords are saved only when requested.
+## Connection mode
+
+**High Performance (HEVC)** is experimental. It is selected on launch when Windows has the NVIDIA CUDA and NVDEC driver DLLs. The GPU must support 8-bit HEVC 4:4:4 decoding. This was tested with an RTX 5090 and an Apple silicon Mac mini running macOS 27.0.1. No codec pack or CUDA Toolkit is required. Double-clicking a card uses the current selection.
+
+Use a trusted LAN. The client uses Apple RFB 3.889 with RSA1, encrypted control records and SRTP video. It does not authenticate the Mac's identity. It needs TCP on the chosen port and UDP on that port and the next one (normally 5900 and 5901) on both endpoints. The Mac display may blank. This mode shares the console without audio, virtual displays or remote resolution requests. It assembles complete video pictures, uses NVDEC to decode them, then converts colors on the CPU for WPF. The overlay reports video pictures and bitmap writes, not monitor refreshes.
+
+**Standard (ARD)** supports Macs without the video protocol, computers without compatible NVIDIA hardware and TCP-only connections. Switch manually if High Performance fails. Mac Connect never automatically retries credentials in another mode. ARD type 30 does not verify server identity or encrypt subsequent display and input data. Use a verified SSH tunnel for sensitive Standard sessions. Do not expose sharing ports to the internet. Passwords are saved only when requested.
+
+Protocol references include the [iShareScreen Apple RFB notes](https://github.com/Chapoly1305/iShareScreen/blob/main/docs/apple_vnc_rfc.md), [RFC 7798](https://www.rfc-editor.org/rfc/rfc7798) and the [NVDEC programming guide](https://docs.nvidia.com/video-technologies/video-codec-sdk/13.0/nvdec-video-decoder-api-prog-guide/index.html).
+
+## Display and diagnostics
 
 During a session, use F11 for fullscreen and move the pointer to the top edge to reveal the controls. The keyboard menu lists shortcuts. On connection the window fits the remote desktop at native pixel size when space permits. Larger screens scale down to fit the current monitor. Drag any edge or corner to scale proportionally. Choose **… → Fit window to Mac** to restore the best fit without changing the remote resolution. This also exits fullscreen or maximized mode. Maximized and fullscreen windows preserve the entire desktop, with margins when aspect ratios differ. The display menu controls local scaling quality. Remote resolution requests require a server advertising a single screen through ExtendedDesktopSize. The server can decline a request.
 
-Ctrl+Shift+F12 toggles performance statistics. Updates/s counts completed server updates with pixel changes. FPS counts draws of completed updates. When several updates arrive between draws, the app displays the latest complete state. RTT is the TCP round trip when Windows reports it. Decode time excludes socket reads. Queue time measures the wait from the latest completed update to the start of a bitmap write. Draw time measures bitmap writes. Neither includes monitor presentation. The server chooses among CopyRect, ZRLE, Hextile and raw. The overlay shows the last rectangle encoding.
+Ctrl+Shift+F12 toggles performance statistics. Updates/s counts completed server updates with pixel changes. FPS counts draws of completed updates. When several updates arrive between draws, the app displays the latest complete state. RTT is the TCP round trip when Windows reports it. Decode time excludes socket reads. Queue time measures the wait from the latest completed update to the start of a bitmap write. Draw time measures bitmap writes. Neither includes monitor presentation. In Standard mode the server chooses among CopyRect, ZRLE, Hextile and raw. The overlay shows the last rectangle encoding.
 
 Run the optional 100-update raw 720p loopback benchmark with `dotnet run -c Release --project Tests -- --bench`. It excludes WPF rendering. The loopback test uses synthetic credentials and does not establish compatibility with a real Mac.
 

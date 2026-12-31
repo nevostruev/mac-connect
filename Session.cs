@@ -1,3 +1,4 @@
+using MacConnect.HP;
 using System.IO;
 using System.Net.Sockets;
 using System.Numerics;
@@ -8,6 +9,7 @@ using static System.Buffers.Binary.BinaryPrimitives;
 
 sealed class Session : IDisposable
 {
+    public bool HighPerformance { get; init; }
     readonly TcpClient socket = new() { NoDelay = true };
     readonly Channel<byte[]> queue = Channel.CreateBounded<byte[]>(1024);
     NetworkStream stream = null!;
@@ -90,6 +92,20 @@ sealed class Session : IDisposable
             {
                 await socket.ConnectAsync(host,port);
                 stream = socket.GetStream();
+                if(HighPerformance)
+                {
+                    using var control=new AppleControl(stream);
+                    var input=WriteLoop(control);
+                    try
+                    {
+                        AppleStream.Run(socket,control,user,password,(w,h,frame)=>{
+                            timeout.CancelAfter(Timeout.Infinite);
+                            start(w,h,frame);
+                        },(w,h,frame)=>LayoutChanged?.Invoke(w,h,frame,false,0));
+                    }
+                    finally { Dispose(); await input; }
+                    return;
+                }
                 await Login(user,password);
             }
             finally { CryptographicOperations.ZeroMemory(password); }
@@ -153,7 +169,7 @@ sealed class Session : IDisposable
         Send(message);
     }
 
-    async Task WriteLoop()
+    async Task WriteLoop(AppleControl? control=null)
     {
         int buttons=0;
         try
@@ -173,10 +189,31 @@ sealed class Session : IDisposable
                     }
                     buttons=message[1];
                 }
-                await stream.WriteAsync(outgoing);
+                if(control==null) await stream.WriteAsync(outgoing);
+                else
+                {
+                    MapAppleInput(outgoing);
+                    control.Send(outgoing);
+                }
             }
         }
         finally { Dispose(); }
+    }
+
+    // Apple 3.889 swaps middle/right buttons and the Meta/Alt modifiers.
+    internal static void MapAppleInput(Span<byte> message)
+    {
+        if(message[0]==5)
+        {
+            int mask=message[1];
+            message[1]=(byte)((mask&~6)|((mask&2)<<1)|((mask&4)>>1));
+        }
+        else if(message[0]==4)
+        {
+            int key=ReadInt32BigEndian(message[4..]);
+            if(key is >=0xffe7 and <=0xffea)
+                WriteInt32BigEndian(message[4..],key<0xffe9 ? key+2 : key-2);
+        }
     }
 
     void Send(byte[] data) { if(!queue.Writer.TryWrite(data)) Dispose(); }

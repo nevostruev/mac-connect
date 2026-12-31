@@ -87,6 +87,20 @@ internal sealed class FrameBuffer(int width,int height)
         Ready?.Invoke();
     }
 
+    internal void PublishVideo(ReadOnlySpan<int> picture)
+    {
+        if(picture.Length!=ready.Length) throw new ArgumentException("Incomplete video frame.");
+        lock(gate)
+        {
+            picture.CopyTo(ready);
+            regions[0]=new(0,0,width,height);
+            regionCount=1;
+            readyAt=Stopwatch.GetTimestamp();
+            Interlocked.Increment(ref updates);
+        }
+        Ready?.Invoke();
+    }
+
     internal bool HasPendingPaint { get { lock(gate) return regionCount!=0; } }
 
     internal bool Present(WriteableBitmap target)

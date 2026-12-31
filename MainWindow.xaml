@@ -98,11 +98,16 @@
       </DockPanel>
       <TextBlock Text="Mac username"/><TextBox Name="User" Margin="0,5,0,14" Padding="9,7"/>
       <TextBlock Name="PasswordLabel" Text="Password" TextWrapping="Wrap"/><PasswordBox Name="Password" Margin="0,5,0,14" Padding="9,7"/>
+      <TextBlock Text="Connection mode"/>
+      <ComboBox Name="ConnectionMode" Margin="0,5,0,14" HorizontalContentAlignment="Left">
+       <ComboBoxItem Content="Standard (ARD)"/>
+       <ComboBoxItem Name="VideoMode" Content="High Performance (HEVC)"/>
+      </ComboBox>
       <CheckBox Name="Remember" Content="Remember password on this PC" Margin="0,0,0,12"/>
      </StackPanel>
      <Button Name="Connect" IsDefault="True" Content="Connect" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Style="{DynamicResource AccentButtonStyle}" Padding="9" FontWeight="SemiBold"/>
      <TextBlock Name="Status" TextWrapping="Wrap" Margin="0,12,0,0"/>
-     <TextBlock Text="Use a trusted network or verified SSH tunnel. Screen and input traffic are unencrypted and Mac identity is unverified." Opacity="0.76" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,0"/>
+     <TextBlock Name="TrustNotice" Text="Use a trusted network or verified SSH tunnel. Screen and input traffic are unencrypted and Mac identity is unverified." Opacity="0.76" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,0"/>
     </StackPanel>
    </ScrollViewer></Border>
   </Grid>  <Grid Name="Desktop" Visibility="Collapsed">

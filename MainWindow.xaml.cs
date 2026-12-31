@@ -17,6 +17,12 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        string standardNotice=TrustNotice.Text;
+        VideoMode.IsEnabled=MacConnect.HP.AppleStream.Installed;
+        ConnectionMode.SelectionChanged+=(_,_)=>TrustNotice.Text=ConnectionMode.SelectedIndex==1
+            ? "Encrypted video and input. Mac identity is unverified. Use a trusted network. The Mac display may go blank."
+            : standardNotice;
+        ConnectionMode.SelectedIndex=VideoMode.IsEnabled ? 1 : 0;
         SetupLibrary();
         SetupDesktop();
         Closing += (_,_)=>{ Paint(null,EventArgs.Empty); SavePreview(); };
@@ -56,7 +62,7 @@ public partial class MainWindow : Window
         var mac=Destination(port);
         string? saveError=null;
         Library.IsEnabled=Fields.IsEnabled=false;
-        var current = session = new Session();
+        var current = session = new Session { HighPerformance=ConnectionMode.SelectedIndex==1 };
         Password.Clear();
         Connect.Content="Cancel";
         Connect.IsDefault=false;
@@ -88,7 +94,13 @@ public partial class MainWindow : Window
                     Screen.Focus();
                 })));
         }
-        catch(Exception ex) { Status.Text=session==null?"Disconnected":ex is System.IO.EndOfStreamException?"Mac closed the connection.":ex.Message; }
+        catch(Exception ex)
+        {
+            var reason=ex is System.IO.EndOfStreamException ? "Mac closed the connection." : ex.Message;
+            if(current.HighPerformance && !reason.Contains("Standard"))
+                reason+=" Try Standard (ARD) for compatibility.";
+            Status.Text=session==null ? "Disconnected" : reason;
+        }
         finally
         {
             if(pending!=null) System.Security.Cryptography.CryptographicOperations.ZeroMemory(pending);

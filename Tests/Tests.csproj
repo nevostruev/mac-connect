@@ -5,5 +5,5 @@
 <ImplicitUsings>enable</ImplicitUsings>
 <Nullable>enable</Nullable>
 </PropertyGroup>
-<ItemGroup><Compile Include="../Session.cs" /><Compile Include="../Discovery.cs" /><Compile Include="../Vault.cs" /><Compile Include="../PreviewCache.cs" /><Compile Include="../RfbDecoder.cs" /><Compile Include="../FrameBuffer.cs" /><Compile Include="../SessionSize.cs" /></ItemGroup>
+<ItemGroup><Compile Include="../HighPerformance/*.cs" /><Compile Include="../Session.cs" /><Compile Include="../Discovery.cs" /><Compile Include="../Vault.cs" /><Compile Include="../PreviewCache.cs" /><Compile Include="../RfbDecoder.cs" /><Compile Include="../FrameBuffer.cs" /><Compile Include="../SessionSize.cs" /></ItemGroup>
 </Project>

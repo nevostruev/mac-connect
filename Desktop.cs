@@ -158,6 +158,7 @@ public partial class MainWindow
             FitSession();
         });
         DestinationTitle.Text=mac.Name==mac.Host ? mac.Host : $"{mac.Name}   ·   {mac.Host}";
+        if(session?.HighPerformance==true) DestinationTitle.Text+="   ·   HEVC";
         Numbers.Text="Measuring…";
         SetChrome();
         FitSession();
