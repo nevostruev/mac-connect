@@ -107,7 +107,14 @@
   </Grid>  <Grid Name="Desktop" Visibility="Collapsed">
    <Grid.Resources>
     <Style x:Key="Tool" TargetType="Button">
-     <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+     <!-- Only glyphs use the icon font. Menus and tooltips inherit Segoe UI. -->
+     <Setter Property="ContentTemplate">
+      <Setter.Value>
+       <DataTemplate>
+        <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="{Binding}"/>
+       </DataTemplate>
+      </Setter.Value>
+     </Setter>
      <Setter Property="FontSize" Value="16"/>
      <Setter Property="Foreground" Value="{Binding Foreground, ElementName=DestinationTitle}"/>
      <Setter Property="Width" Value="40"/>
@@ -141,7 +148,7 @@
     <DockPanel>
      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
       <Button Name="Keys" Style="{StaticResource Tool}" Content="&#xE765;" ToolTip="Keyboard mappings" AutomationProperties.Name="Keyboard mappings">
-       <Button.ContextMenu><ContextMenu>
+       <Button.ContextMenu><ContextMenu FontFamily="Segoe UI" FontSize="14">
         <MenuItem Header="Left Ctrl → Command" IsEnabled="False"/>
         <MenuItem Header="Right Ctrl → Control" IsEnabled="False"/>
         <MenuItem Header="Alt → Option" IsEnabled="False"/>
@@ -152,7 +159,7 @@
       </Button>
       <Button Name="Full" Content="&#xE740;" Style="{StaticResource Tool}" Click="ToggleFull" ToolTip="Fullscreen (F11)" AutomationProperties.Name="Toggle fullscreen"/>
       <Button Name="More" Style="{StaticResource Tool}" Content="&#xE712;" ToolTip="Display options" AutomationProperties.Name="Display options">
-       <Button.ContextMenu><ContextMenu>
+       <Button.ContextMenu><ContextMenu FontFamily="Segoe UI" FontSize="14">
         <MenuItem Name="Fit" Header="Fit to window" IsChecked="True" Click="ChangeView"/>
         <MenuItem Name="Actual" Header="Actual size (100%)" Click="ChangeView"/>
         <MenuItem Name="RemoteSize" Header="Remote resolution" IsEnabled="False">
@@ -170,7 +177,7 @@
         <MenuItem Name="ShowStats" Header="Performance" InputGestureText="Ctrl+Shift+F12" Click="ToggleStats"/>
        </ContextMenu></Button.ContextMenu>
       </Button>
-      <Button Name="Disconnect" Style="{StaticResource ExitTool}" Width="104" FontFamily="Segoe UI" FontSize="13" Content="Disconnect" ToolTip="Disconnect" AutomationProperties.Name="Disconnect"/>
+      <Button Name="Disconnect" Style="{StaticResource ExitTool}" Width="104" ContentTemplate="{x:Null}" FontSize="13" Content="Disconnect" ToolTip="Disconnect" AutomationProperties.Name="Disconnect"/>
       <Border Width="1" Background="#40808080" Margin="6,10"/>
       <Button Name="Minimize" Style="{StaticResource Tool}" Content="&#xE921;" ToolTip="Minimize" AutomationProperties.Name="Minimize"/>
       <Button Name="Maximize" Style="{StaticResource Tool}" Content="&#xE922;" ToolTip="Maximize" AutomationProperties.Name="Maximize"/>
