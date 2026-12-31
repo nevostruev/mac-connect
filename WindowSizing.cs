@@ -17,12 +17,21 @@ public partial class MainWindow
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd,out WindowRect rect);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int w,int h,int flags);
 
+    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr hwnd,out WindowRect rect);
+
     Rect loginBounds;
     WindowState loginState;
     bool fitOnRestore;
 
-    SessionSize Geometry()=>new(bitmap!.PixelWidth,bitmap.PixelHeight,
-        (int)Math.Round(Toolbar.Height*VisualTreeHelper.GetDpi(this).DpiScaleY));
+    SessionSize Geometry(IntPtr hwnd,WindowRect outer)
+    {
+        // WM_SIZING and SetWindowPos use outer pixels, including the native
+        // caption and resize borders. Only the client area holds the toolbar.
+        if(!GetClientRect(hwnd,out var client)) client=outer;
+        int toolbar=(int)Math.Round(Toolbar.Height*VisualTreeHelper.GetDpi(this).DpiScaleY);
+        return new SessionSize(bitmap!.PixelWidth,bitmap.PixelHeight,
+            toolbar+outer.Height-client.Height,outer.Width-client.Width);
+    }
 
     int MinimumPixels()=> (int)Math.Ceiling(MinWidth*VisualTreeHelper.GetDpi(this).DpiScaleX);
 
@@ -65,7 +74,7 @@ public partial class MainWindow
         var monitor=new MonitorInfo{Size=Marshal.SizeOf<MonitorInfo>()};
         if(hwnd==IntPtr.Zero || !GetWindowRect(hwnd,out var current) ||
            !GetMonitorInfoW(MonitorFromWindow(hwnd,2),ref monitor)) return;
-        var r=Geometry().Fit(monitor.Work,current,MinimumPixels());
+        var r=Geometry(hwnd,current).Fit(monitor.Work,current,MinimumPixels());
         SetWindowPos(hwnd,IntPtr.Zero,r.Left,r.Top,r.Width,r.Height,0x14);
     }
 
@@ -75,7 +84,8 @@ public partial class MainWindow
         if(message!=WM_SIZING || framebuffer==null || fullscreen || WindowState!=WindowState.Normal)
             return IntPtr.Zero;
         var rect=Marshal.PtrToStructure<WindowRect>(data);
-        var adjusted=Geometry().Drag(rect,(int)edge,MinimumPixels());
+        if(!GetWindowRect(hwnd,out var current)) return IntPtr.Zero;
+        var adjusted=Geometry(hwnd,current).Drag(rect,(int)edge,MinimumPixels());
         Marshal.StructureToPtr(adjusted,data,false);
         handled=true;
         return new IntPtr(1);

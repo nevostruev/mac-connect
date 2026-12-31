@@ -8,15 +8,15 @@ internal struct WindowRect
     public readonly int Height=>Bottom-Top;
 }
 
-internal readonly record struct SessionSize(int Width,int Height,int Bar)
+internal readonly record struct SessionSize(int Width,int Height,int Bar,int FrameWidth=0)
 {
-    int HeightFor(int w)=>Bar+(int)Math.Round(w*(double)Height/Width);
-    int WidthFor(int h)=>(int)Math.Round((h-Bar)*(double)Width/Height);
+    int HeightFor(int w)=>Bar+(int)Math.Round((w-FrameWidth)*(double)Height/Width);
+    int WidthFor(int h)=>FrameWidth+(int)Math.Round((h-Bar)*(double)Width/Height);
 
     public WindowRect Fit(WindowRect work,WindowRect current,int minWidth)
     {
         int max=Math.Min(work.Width,WidthFor(work.Height));
-        int w=Math.Clamp(Width,Math.Min(max,minWidth),max);
+        int w=Math.Clamp(Width+FrameWidth,Math.Min(max,minWidth),max);
         int h=HeightFor(w);
         int x=Math.Clamp(current.Left+(current.Width-w)/2,work.Left,work.Right-w);
         int y=Math.Clamp(current.Top+(current.Height-h)/2,work.Top,work.Bottom-h);

@@ -93,7 +93,6 @@ public partial class MainWindow : Window
                     Screen.Source=bitmap;
                     Login.Visibility=Visibility.Collapsed;
                     Desktop.Visibility=Visibility.Visible;
-                    Title=host+" · Mac Connect";
                     StartDisplay(frame,mac);
                     Screen.Focus();
                 })));
@@ -120,7 +119,6 @@ public partial class MainWindow : Window
             Screen.Source=bitmap=null;
             Desktop.Visibility=Visibility.Collapsed;
             Login.Visibility=Visibility.Visible;
-            Title="Mac Connect";
             Connect.Content="Connect";
             Library.IsEnabled=Fields.IsEnabled=Connect.IsEnabled=true;
             RefreshCards();

@@ -3,7 +3,6 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Shell;
 using System.Windows.Threading;
 
 public partial class MainWindow
@@ -30,13 +29,8 @@ public partial class MainWindow
             if(e.ClickCount==2) MaximizeWindow();
             else if(e.LeftButton==MouseButtonState.Pressed) DragMove();
         };
-        Minimize.Click+=(_,_)=>WindowState=WindowState.Minimized;
-        Maximize.Click+=(_,_)=>MaximizeWindow();
-        CloseApp.Click+=(_,_)=>Close();
         StateChanged+=(_,_)=>{
             if(fitOnRestore && WindowState==WindowState.Normal) Dispatcher.InvokeAsync(FitSession);
-            Maximize.Content=WindowState==WindowState.Maximized ? "\uE923" : "\uE922";
-            Maximize.ToolTip=WindowState==WindowState.Maximized ? "Restore" : "Maximize";
         };
         Reveal.MouseEnter+=(_,_)=>{ Toolbar.Visibility=Visibility.Visible; ScheduleHide(); };
         Toolbar.MouseLeave+=(_,_)=>ScheduleHide();
@@ -83,7 +77,6 @@ public partial class MainWindow
         {
             previous=WindowState;
             WindowState=WindowState.Normal;
-            WindowChrome.SetWindowChrome(this,null);
             WindowStyle=WindowStyle.None;
             ResizeMode=ResizeMode.NoResize;
             WindowState=WindowState.Maximized;
@@ -93,7 +86,6 @@ public partial class MainWindow
             WindowState=WindowState.Normal;
             ResizeMode=ResizeMode.CanResize;
             WindowStyle=WindowStyle.SingleBorderWindow;
-            SetChrome();
             WindowState=previous;
         }
         Toolbar.Background=fullscreen ? new SolidColorBrush(Color.FromRgb(32,36,43)) : Brushes.Transparent;
@@ -101,7 +93,6 @@ public partial class MainWindow
         else DestinationTitle.ClearValue(TextBlock.ForegroundProperty);
         Toolbar.Visibility=Visibility.Visible;
         Reveal.Visibility=fullscreen ? Visibility.Visible : Visibility.Collapsed;
-        Maximize.Visibility=fullscreen ? Visibility.Collapsed : Visibility.Visible;
         Viewport.Margin=new Thickness(0,fullscreen ? 0 : 44,0,0);
         Full.Content=fullscreen ? "\uE73F" : "\uE740";
         Full.ToolTip=fullscreen ? "Exit fullscreen (F11)" : "Fullscreen (F11)";
@@ -128,10 +119,6 @@ public partial class MainWindow
         RenderOptions.SetBitmapScalingMode(Screen,Fast.IsChecked ? BitmapScalingMode.NearestNeighbor :
             Sharp.IsChecked ? BitmapScalingMode.HighQuality : BitmapScalingMode.Linear);
     }
-
-    void SetChrome()=>WindowChrome.SetWindowChrome(this,new WindowChrome {
-        CaptionHeight=0,ResizeBorderThickness=new Thickness(5),GlassFrameThickness=new Thickness(0),
-        UseAeroCaptionButtons=false,CornerRadius=new CornerRadius(0) });
 
     void StartDisplay(FrameBuffer frame,Computer mac)
     {
@@ -160,7 +147,6 @@ public partial class MainWindow
         DestinationTitle.Text=mac.Name==mac.Host ? mac.Host : $"{mac.Name}   ·   {mac.Host}";
         if(session?.HighPerformance==true) DestinationTitle.Text+="   ·   HEVC";
         Numbers.Text="Measuring…";
-        SetChrome();
         FitSession();
         sample.Start();
     }
@@ -192,7 +178,6 @@ public partial class MainWindow
         sample.Stop();
         hide.Stop();
         if(fullscreen) ToggleFull(this,new RoutedEventArgs());
-        WindowChrome.SetWindowChrome(this,null);
         Paint(null,EventArgs.Empty);
         CompositionTarget.Rendering-=Paint;
         framebuffer=null;

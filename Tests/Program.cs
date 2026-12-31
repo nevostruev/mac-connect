@@ -202,3 +202,17 @@ foreach(int edge in Enumerable.Range(1,8))
     Check(edge is 3 or 4 or 5 ? r.Bottom==900 : r.Top==10);
 }
 Console.WriteLine("PASS: native fit, small display, negative monitor coordinates and all resize edges");
+
+// At 150% scaling the measured native frame adds 22 horizontal pixels
+// and 56 vertical pixels in addition to the 66-pixel session toolbar.
+var native=new SessionSize(1280,720,122,22);
+var framed=native.Fit(work,fit,660);
+Check(framed.Width==1302 && framed.Height==842);
+var constrained=native.Fit(new WindowRect{Right=1200,Bottom=662},default,660);
+Check(constrained.Width==982 && constrained.Height==662);
+foreach(int edge in Enumerable.Range(1,8))
+{
+    var resized=native.Drag(new WindowRect{Right=1100,Bottom=640},edge,660);
+    Check(Math.Abs(resized.Height-122-(resized.Width-22)*9.0/16)<=0.51);
+}
+Console.WriteLine("PASS: native title bar and border sizing for fit and all resize edges");

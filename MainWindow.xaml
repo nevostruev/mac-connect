@@ -211,27 +211,10 @@
        </ContextMenu></Button.ContextMenu>
       </Button>
       <Button Name="Disconnect" Style="{StaticResource ExitTool}" Width="104" ContentTemplate="{x:Null}" FontSize="13" Content="Disconnect" ToolTip="Disconnect" AutomationProperties.Name="Disconnect"/>
-      <Border Width="1" Background="#40808080" Margin="6,10"/>
-      <Button Name="Minimize" Style="{StaticResource Tool}" Content="&#xE921;" ToolTip="Minimize" AutomationProperties.Name="Minimize"/>
-      <Button Name="Maximize" Style="{StaticResource Tool}" Content="&#xE922;" ToolTip="Maximize" AutomationProperties.Name="Maximize"/>
-      <Button Name="CloseApp" Style="{StaticResource ExitTool}" Content="&#xE8BB;" ToolTip="Close" AutomationProperties.Name="Close"/>
      </StackPanel>
      <Ellipse Width="9" Height="9" Fill="#24BF78" Margin="0,0,10,0" DockPanel.Dock="Left"/>
      <TextBlock Name="DestinationTitle" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
     </DockPanel>
-   </Border>
-   <!-- Overlay the frame so the fitted desktop keeps its native pixel size. -->
-   <Border Name="SessionOutline" BorderBrush="#B0808792" IsHitTestVisible="False"
-           SnapsToDevicePixels="True" BorderThickness="1">
-    <Border.Style>
-     <Style TargetType="Border">
-      <Style.Triggers>
-       <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
-        <Setter Property="Visibility" Value="Collapsed"/>
-       </DataTrigger>
-      </Style.Triggers>
-     </Style>
-    </Border.Style>
    </Border>
   </Grid>
  </Grid>
