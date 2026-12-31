@@ -161,6 +161,8 @@
       <Button Name="Full" Content="&#xE740;" Style="{StaticResource Tool}" Click="ToggleFull" ToolTip="Fullscreen (F11)" AutomationProperties.Name="Toggle fullscreen"/>
       <Button Name="More" Style="{StaticResource Tool}" Content="&#xE712;" ToolTip="Display options" AutomationProperties.Name="Display options">
        <Button.ContextMenu><ContextMenu FontFamily="Segoe UI" FontSize="14">
+        <MenuItem Name="FitWindow" Header="Fit window to Mac" Click="FitWindowToMac"
+                  ToolTip="Resize this window to the Mac’s pixel size or the largest fit on this monitor."/>
         <MenuItem Name="RemoteSize" Header="Remote resolution" IsEnabled="False">
          <MenuItem Header="1280 × 720" Tag="1280,720" Click="ResizeRemote"/>
          <MenuItem Header="1440 × 900" Tag="1440,900" Click="ResizeRemote"/>

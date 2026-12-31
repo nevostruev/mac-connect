@@ -48,6 +48,14 @@ public partial class MainWindow
         WindowState=loginState;
     }
 
+    void FitWindowToMac(object sender,RoutedEventArgs e)
+    {
+        if(fullscreen) ToggleFull(sender,e);
+        WindowState=WindowState.Normal;
+        FitSession();
+        Screen.Focus();
+    }
+
     void FitSession()
     {
         if(framebuffer==null || bitmap==null) return;
