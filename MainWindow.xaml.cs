@@ -102,7 +102,7 @@ public partial class MainWindow : Window
         catch(Exception ex)
         {
             var reason=ex is System.IO.EndOfStreamException ? "Mac closed the connection." : ex.Message;
-            if(current.HighPerformance && !reason.Contains("Standard"))
+            if(current.HighPerformance && ex is not MacConnect.HP.MediaPortBusyException && !reason.Contains("Standard"))
                 reason+=" Try Standard (ARD) for compatibility.";
             Status.Text=session==null ? "Disconnected" : reason;
         }

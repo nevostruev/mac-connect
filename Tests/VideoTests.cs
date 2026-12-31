@@ -1,4 +1,6 @@
 using MacConnect.HP;
+using System.Net;
+using System.Net.Sockets;
 using static System.Buffers.Binary.BinaryPrimitives;
 
 static class VideoTests
@@ -8,8 +10,37 @@ static class VideoTests
         if(!condition) throw new InvalidOperationException("Video check failed.");
     }
 
+    static void MediaPorts()
+    {
+        var loopback=IPAddress.Loopback;
+        using var control=new Socket(AddressFamily.InterNetwork,SocketType.Stream,ProtocolType.Tcp);
+        using var holder=new UdpClient(new IPEndPoint(loopback,0));
+        int port=((IPEndPoint)holder.Client.LocalEndPoint!).Port;
+        try
+        {
+            using var unexpected=AppleStream.Bind(loopback,loopback,port,control);
+            throw new InvalidOperationException("A busy port was reused.");
+        }
+        catch(MediaPortBusyException ex) { Check(ex.Message.Contains($"UDP port {port}")); }
+
+        var release=Task.Run(async ()=>{ await Task.Delay(250); holder.Dispose(); });
+        using(var recovered=AppleStream.Bind(loopback,loopback,port,control))
+            Check(((IPEndPoint)recovered.Client.LocalEndPoint!).Port==port);
+        release.GetAwaiter().GetResult();
+        using var next=AppleStream.Bind(loopback,loopback,port,control);
+        control.Dispose();
+        try
+        {
+            using var cancelled=AppleStream.Bind(loopback,loopback,port,control);
+            throw new InvalidOperationException("Cancelled connection retried.");
+        }
+        catch(ObjectDisposedException) {}
+        Console.WriteLine("PASS: busy UDP port, delayed release, immediate reconnect and cancellation");
+    }
+
     public static void Run()
     {
+        MediaPorts();
         using var offer=new MediaOffer();
         byte[] message=offer.Build();
         int audio=ReadUInt16BigEndian(message.AsSpan(10));

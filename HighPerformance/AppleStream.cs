@@ -7,16 +7,32 @@ using static System.Buffers.Binary.BinaryPrimitives;
 
 namespace MacConnect.HP;
 
+internal sealed class MediaPortBusyException(int port,SocketException cause)
+    : IOException($"Local UDP port {port} is in use. Disconnect any other High Performance session or close the app using that port, then reconnect.",cause);
+
 internal static class AppleStream
 {
     public static bool Installed=>File.Exists(Path.Combine(Environment.SystemDirectory,"nvcuvid.dll"))
         && File.Exists(Path.Combine(Environment.SystemDirectory,"nvcuda.dll"));
 
-    static UdpClient Bind(IPAddress local,IPAddress remote,int port)
+    internal static UdpClient Bind(IPAddress local,IPAddress remote,int port,Socket control)
     {
-        var udp=new UdpClient(new IPEndPoint(local,port));
+        // The Mac sends to matching local UDP ports. Never share them with
+        // another viewer. Allow a closing session a moment to release them.
+        var udp=new UdpClient(local.AddressFamily);
         try
         {
+            var endpoint=new IPEndPoint(local,port);
+            for(int attempt=0;;attempt++)
+            {
+                ObjectDisposedException.ThrowIf(control.SafeHandle.IsClosed,control);
+                try { udp.Client.Bind(endpoint); break; }
+                catch(SocketException ex) when(ex.SocketErrorCode==SocketError.AddressAlreadyInUse)
+                {
+                    if(attempt==15) throw new MediaPortBusyException(port,ex);
+                    Thread.Sleep(100);
+                }
+            }
             udp.Client.ReceiveBufferSize=8*1024*1024;
             udp.Connect(remote,port);
             return udp;
@@ -52,8 +68,8 @@ internal static class AppleStream
         var address=remote.Address.IsIPv4MappedToIPv6 ? remote.Address.MapToIPv4() : remote.Address;
         var bind=local.Address.IsIPv4MappedToIPv6 ? local.Address.MapToIPv4() : local.Address;
         if(remote.Port==65535) throw new IOException("High Performance needs two adjacent UDP ports.");
-        using var audio=Bind(bind,address,remote.Port);
-        using var video=Bind(bind,address,remote.Port+1);
+        using var audio=Bind(bind,address,remote.Port,socket);
+        using var video=Bind(bind,address,remote.Port+1,socket);
         FrameBuffer? frame=null;
         long started=0;
         using var decoder=new NvDecoder((w,h,pixels)=>{
