@@ -17,7 +17,7 @@ public partial class MainWindow
 
     void SetupDesktop()
     {
-        LoadWheelSpeed();
+        LoadPreferences();
         foreach(var button in new[]{Keys,More})
         {
             button.Click+=(_,_)=>{
@@ -110,8 +110,14 @@ public partial class MainWindow
         bool enlarged=bitmap!=null && framebuffer!=null &&
             Math.Round(Screen.ActualWidth*dpi.DpiScaleX)>bitmap.PixelWidth &&
             Math.Round(Screen.ActualHeight*dpi.DpiScaleY)>bitmap.PixelHeight;
-        Screen.Effect=enlarged && RenderCapability.IsPixelShaderVersionSupported(2,0)
+        Screen.Effect=Sharpness.IsChecked && enlarged && RenderCapability.IsPixelShaderVersionSupported(2,0)
             ? (sharpen??=new DesktopSharpen()) : null;
+    }
+
+    void ToggleSharpness(object sender,RoutedEventArgs e)
+    {
+        UpdateSharpening();
+        SavePreference(SharpnessKey,Sharpness.IsChecked ? 1 : 0);
     }
 
     void StatsChanged(object sender,RoutedEventArgs e)
@@ -130,15 +136,17 @@ public partial class MainWindow
 
     const string Preferences=@"HKEY_CURRENT_USER\Software\MacConnect";
     const string SpeedKey="ScrollSpeed";
+    const string SharpnessKey="Sharpness";
     int wheelSpeed=3;
 
     static bool PreferenceError(Exception ex) =>
         ex is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException;
 
-    void LoadWheelSpeed()
+    void LoadPreferences()
     {
         try
         {
+            Sharpness.IsChecked=Registry.GetValue(Preferences,SharpnessKey,null) is not 0;
             if(Registry.GetValue(Preferences,SpeedKey,null) is int saved &&
                WheelSpeed.Items.Cast<MenuItem>().Any(item=>(string)item.Tag==saved.ToString()))
                 wheelSpeed=saved;
@@ -160,11 +168,16 @@ public partial class MainWindow
     {
         wheelSpeed=int.Parse((string)((MenuItem)sender).Tag);
         UpdateWheelMenu();
-        try { Registry.SetValue(Preferences,SpeedKey,wheelSpeed,RegistryValueKind.DWord); }
+        SavePreference(SpeedKey,wheelSpeed);
+    }
+
+    void SavePreference(string key,int value)
+    {
+        try { Registry.SetValue(Preferences,key,value,RegistryValueKind.DWord); }
         catch(Exception ex) when(PreferenceError(ex))
         {
             noticeAge=0;
-            ResizeResult.Text="Couldn’t save scroll speed. It will apply until you close Mac Connect.";
+            ResizeResult.Text="Couldn’t save this setting. It will apply until you close Mac Connect.";
         }
     }
 

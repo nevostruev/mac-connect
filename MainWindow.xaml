@@ -238,6 +238,8 @@
          <MenuItem Header="30×" Tag="30" Click="SetWheelSpeed"/>
         </MenuItem>
         <Separator/>
+        <MenuItem Name="Sharpness" Header="Sharpness" IsCheckable="True" IsChecked="True"
+                  Click="ToggleSharpness" ToolTip="Sharpen the desktop when enlarged beyond 100%."/>
         <MenuItem Name="ShowStats" Header="Performance" InputGestureText="Ctrl+Shift+F12"
                   IsCheckable="True" Checked="StatsChanged" Unchecked="StatsChanged"/>
        </ContextMenu></Button.ContextMenu>
