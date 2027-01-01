@@ -6,8 +6,10 @@ internal sealed class FrameBuffer(int width,int height)
 {
     internal int Width=>width;
     internal int Height=>height;
-    // Only the decoder writes pixels. The UI sees completed updates in ready.
-    readonly int[] pixels=new int[width*height];
+    // Only RFB needs a persistent working image for partial updates and CopyRect.
+    // The decoder thread owns it. HEVC publishes complete frames directly to ready.
+    int[]? working;
+    int[] WorkingImage=>working??=new int[ready.Length];
     readonly int[] ready=new int[width*height];
     readonly Int32Rect[] pending=new Int32Rect[24];
     int pendingCount;
@@ -46,6 +48,7 @@ internal sealed class FrameBuffer(int width,int height)
     internal void Put(int x,int y,int w,int h,ReadOnlySpan<int> source)
     {
         Check(x,y,w,h);
+        var pixels=WorkingImage;
         if(w==width) source[..(w*h)].CopyTo(pixels.AsSpan(y*width));
         else for(int row=0;row<h;row++)
             source.Slice(row*w,w).CopyTo(pixels.AsSpan((y+row)*width+x,w));
@@ -56,6 +59,7 @@ internal sealed class FrameBuffer(int width,int height)
     {
         Check(x,y,w,h);
         Check(sx,sy,w,h);
+        var pixels=WorkingImage;
         for(int i=0;i<h;i++)
         {
             int row=sy<y ? h-1-i : i;
@@ -69,6 +73,7 @@ internal sealed class FrameBuffer(int width,int height)
     internal void Updated()
     {
         if(pendingCount==0) return;
+        var pixels=WorkingImage;
         lock(gate)
         {
             for(int i=0;i<pendingCount;i++)
