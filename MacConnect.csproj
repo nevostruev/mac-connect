@@ -14,6 +14,9 @@
     <DebugType Condition="'$(Configuration)' == 'Release'">embedded</DebugType>
   </PropertyGroup>
   <ItemGroup><Compile Remove="Tests/**/*.cs" /></ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets/Sharpen.ps" LogicalName="MacConnect.Sharpen.ps"/>
+  </ItemGroup>
   <Target Name="SetGitVersion" BeforeTargets="GetAssemblyVersion">
     <Exec Command="git rev-parse --is-shallow-repository" ConsoleToMSBuild="true" StandardOutputImportance="low">
       <Output TaskParameter="ConsoleOutput" PropertyName="IsShallowCheckout" />

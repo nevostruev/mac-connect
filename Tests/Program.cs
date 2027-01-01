@@ -11,6 +11,7 @@ if(args.FirstOrDefault()=="--single-instance")
 }
 
 CursorTests.Run();
+SharpenTests.Run();
 VideoTests.Run();
 using var listener=new TcpListener(IPAddress.Loopback,0);
 listener.Start();

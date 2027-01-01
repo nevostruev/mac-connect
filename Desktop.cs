@@ -9,6 +9,7 @@ using Microsoft.Win32;
 public partial class MainWindow
 {
     FrameBuffer? framebuffer;
+    DesktopSharpen? sharpen;
     bool fullscreen;
     WindowState previous;
     readonly DispatcherTimer hide=new(){Interval=TimeSpan.FromMilliseconds(1100)};
@@ -48,7 +49,8 @@ public partial class MainWindow
         };
         SourceInitialized+=(_,_)=>System.Windows.Interop.HwndSource.FromHwnd(
             new System.Windows.Interop.WindowInteropHelper(this).Handle)?.AddHook(SizingHook);
-        DpiChanged+=(_,_)=>Dispatcher.InvokeAsync(FitSession);
+        Screen.SizeChanged+=(_,_)=>UpdateSharpening();
+        DpiChanged+=(_,_)=>Dispatcher.InvokeAsync(()=>{ FitSession(); UpdateSharpening(); });
         PreviewKeyDown+=(_,e)=>{
             if(framebuffer==null) return;
             if(e.Key==Key.F11)
@@ -59,7 +61,7 @@ public partial class MainWindow
             else if(e.Key==Key.F12 && Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift))
             {
                 e.Handled=true;
-                if(!e.IsRepeat) ToggleStats(this,e);
+                if(!e.IsRepeat) ShowStats.IsChecked=!ShowStats.IsChecked;
             }
         };
     }
@@ -102,10 +104,21 @@ public partial class MainWindow
         Screen.Focus();
     }
 
-    void ToggleStats(object sender,RoutedEventArgs e)
+    void UpdateSharpening()
     {
-        ShowStats.IsChecked=!ShowStats.IsChecked;
-        Stats.Visibility=ShowStats.IsChecked ? Visibility.Visible : Visibility.Collapsed;
+        var dpi=VisualTreeHelper.GetDpi(Screen);
+        bool enlarged=bitmap!=null && framebuffer!=null &&
+            Math.Round(Screen.ActualWidth*dpi.DpiScaleX)>bitmap.PixelWidth &&
+            Math.Round(Screen.ActualHeight*dpi.DpiScaleY)>bitmap.PixelHeight;
+        Screen.Effect=enlarged && RenderCapability.IsPixelShaderVersionSupported(2,0)
+            ? (sharpen??=new DesktopSharpen()) : null;
+    }
+
+    void StatsChanged(object sender,RoutedEventArgs e)
+    {
+        bool enabled=((MenuItem)sender).IsChecked;
+        KeyboardStats.IsChecked=ShowStats.IsChecked=enabled;
+        Stats.Visibility=enabled ? Visibility.Visible : Visibility.Collapsed;
     }
 
     int noticeAge;
@@ -178,11 +191,13 @@ public partial class MainWindow
             hasFrame=false;
             Screen.Source=bitmap;
             FitSession();
+            UpdateSharpening();
         });
         DestinationTitle.Text=mac.Name==mac.Host ? mac.Host : $"{mac.Name}   ·   {mac.Host}";
         if(session?.HighPerformance==true) DestinationTitle.Text+="   ·   HEVC";
         Numbers.Text="Measuring…";
         FitSession();
+        UpdateSharpening();
         sample.Start();
     }
 
@@ -216,6 +231,7 @@ public partial class MainWindow
         Paint(null,EventArgs.Empty);
         CompositionTarget.Rendering-=Paint;
         framebuffer=null;
+        Screen.Effect=null;
         RestoreLogin();
     }
 }

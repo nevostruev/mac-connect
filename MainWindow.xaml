@@ -205,7 +205,8 @@
         <MenuItem Header="Alt → Option" IsEnabled="False"/>
         <Separator/>
         <MenuItem Header="Fullscreen" InputGestureText="F11" Click="ToggleFull"/>
-        <MenuItem Header="Performance" InputGestureText="Ctrl+Shift+F12" Click="ToggleStats"/>
+        <MenuItem Name="KeyboardStats" Header="Performance" InputGestureText="Ctrl+Shift+F12"
+                  IsCheckable="True" Checked="StatsChanged" Unchecked="StatsChanged"/>
        </ContextMenu></Button.ContextMenu>
       </Button>
       <Button Name="FitButton" Style="{StaticResource Tool}" ContentTemplate="{x:Null}" Click="FitWindowToMac"
@@ -237,7 +238,8 @@
          <MenuItem Header="30×" Tag="30" Click="SetWheelSpeed"/>
         </MenuItem>
         <Separator/>
-        <MenuItem Name="ShowStats" Header="Performance" InputGestureText="Ctrl+Shift+F12" Click="ToggleStats"/>
+        <MenuItem Name="ShowStats" Header="Performance" InputGestureText="Ctrl+Shift+F12"
+                  IsCheckable="True" Checked="StatsChanged" Unchecked="StatsChanged"/>
        </ContextMenu></Button.ContextMenu>
       </Button>
       <Button Name="Disconnect" Style="{StaticResource ExitTool}" Width="116" ContentTemplate="{x:Null}" FontSize="13" ToolTip="Disconnect" AutomationProperties.Name="Disconnect">

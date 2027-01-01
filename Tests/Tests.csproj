@@ -6,4 +6,8 @@
 <Nullable>enable</Nullable>
 </PropertyGroup>
 <ItemGroup><Compile Include="../SingleInstance.cs" /><Compile Include="../HighPerformance/*.cs" /><Compile Include="../Session.cs" /><Compile Include="../Discovery.cs" /><Compile Include="../Vault.cs" /><Compile Include="../PreviewCache.cs" /><Compile Include="../RfbDecoder.cs" /><Compile Include="../FrameBuffer.cs" /><Compile Include="../SessionSize.cs" /></ItemGroup>
+<ItemGroup>
+  <Compile Include="../DesktopSharpen.cs" />
+  <EmbeddedResource Include="../Assets/Sharpen.ps" LogicalName="MacConnect.Sharpen.ps"/>
+</ItemGroup>
 </Project>
