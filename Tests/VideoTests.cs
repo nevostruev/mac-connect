@@ -59,6 +59,21 @@ static class VideoTests
         cursor.Update(msg.AsSpan(0,msg.Length-1),m=>actual=m);
         Check(actual==null);
         Check(cursor.Update(msg,m=>actual=m) && actual==mode);
+        var display=new DynamicDisplay(mode);
+        var updates=new List<(DisplayMode,DisplayMode?)>();
+        display.ResizeProgress=(requested,shown)=>updates.Add((requested,shown));
+        display.Presented(mode);
+        Check(updates.Count==0);
+        var next=DisplayMode.Fit(1600,900,100);
+        display.ResizeSent(next);
+        Check(updates.Count==1 && updates[0]==(next,null) && display.Actual==mode);
+        display.Presented(next);
+        display.Presented(next);
+        Check(updates.Count==2 && updates[1]==(next,next) && display.Actual==next);
+        display.ResizeSent(mode);
+        display.Presented(next);
+        Check(updates.Count==4 && updates[3]==(mode,next));
+        Console.WriteLine("PASS: resize feedback starts on send and reports the confirmed Mac size once");
         Console.WriteLine("PASS: virtual display scaling, configuration and Mac layout");
     }
 

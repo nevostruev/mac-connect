@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Microsoft.Win32;
 
@@ -18,6 +19,7 @@ public partial class MainWindow
     void SetupDesktop()
     {
         LoadPreferences();
+        clipboardTimer.Tick+=(_,_)=>SendLocalClipboard();
         Viewport.SizeChanged+=(_,_)=>ScheduleResize();
         resizeDelay.Tick+=(_,_)=>{
             resizeDelay.Stop();
@@ -121,7 +123,7 @@ public partial class MainWindow
         bool enlarged=bitmap!=null && framebuffer!=null &&
             Math.Round(Screen.ActualWidth*dpi.DpiScaleX)>bitmap.PixelWidth &&
             Math.Round(Screen.ActualHeight*dpi.DpiScaleY)>bitmap.PixelHeight;
-        Screen.Effect=Sharpness.IsChecked && enlarged && RenderCapability.IsPixelShaderVersionSupported(2,0)
+        Screen.Effect=session?.HighPerformance==false && Sharpness.IsChecked && enlarged && RenderCapability.IsPixelShaderVersionSupported(2,0)
             ? (sharpen??=new DesktopSharpen()) : null;
     }
 
@@ -166,6 +168,18 @@ public partial class MainWindow
         if(session?.Display!=null && framebuffer!=null) resizeDelay.Start();
     }
 
+    void ShowResolution(MacConnect.HP.DisplayMode requested,MacConnect.HP.DisplayMode? applied)
+    {
+        var mode=applied??requested;
+        ResolutionStatus.Text=applied==null ? "Resizing Mac display…" :
+            applied==requested ? "Mac display resized" : "Mac selected";
+        ResolutionSize.Text=$"{mode.Width} × {mode.Height}";
+        ResolutionBadge.Visibility=Visibility.Visible;
+        // Replacing the animation cancels any previous fade during rapid resizes.
+        ResolutionBadge.BeginAnimation(OpacityProperty,applied==null ? null :
+            new DoubleAnimation(1,0,TimeSpan.FromMilliseconds(250)){BeginTime=TimeSpan.FromMilliseconds(1400)});
+    }
+
     void UpdateScaleMenu()
     {
         foreach(MenuItem item in DisplayScale.Items)
@@ -183,6 +197,7 @@ public partial class MainWindow
     const string Preferences=@"HKEY_CURRENT_USER\Software\MacConnect";
     const string SpeedKey="ScrollSpeed";
     const string SharpnessKey="Sharpness";
+    const string ClipboardKey="SharedClipboard";
     int wheelSpeed=3;
 
     static bool PreferenceError(Exception ex) =>
@@ -196,6 +211,7 @@ public partial class MainWindow
                DisplayScale.Items.Cast<MenuItem>().Any(item=>(string)item.Tag==scale.ToString()))
                 displayPercent=scale;
             Sharpness.IsChecked=Registry.GetValue(Preferences,SharpnessKey,null) is not 0;
+            SharedClipboard.IsChecked=Registry.GetValue(Preferences,ClipboardKey,null) is 1;
             if(Registry.GetValue(Preferences,SpeedKey,null) is int saved &&
                WheelSpeed.Items.Cast<MenuItem>().Any(item=>(string)item.Tag==saved.ToString()))
                 wheelSpeed=saved;
@@ -240,8 +256,14 @@ public partial class MainWindow
         RemoteSize.Header=$"Remote resolution · {frame.Width} × {frame.Height}";
         ResizeResult.Text="";
         var owner=session!;
-        bool adaptive=owner.Display!=null;
-        FitButton.Visibility=FitWindow.Visibility=RemoteSize.Visibility=adaptive ? Visibility.Collapsed : Visibility.Visible;
+        bool adaptive=owner.HighPerformance;
+        if(owner.Display is {} display)
+            display.ResizeProgress=(requested,applied)=>Dispatcher.InvokeAsync(()=>{
+                if(session==owner && framebuffer!=null) ShowResolution(requested,applied);
+            });
+        SharedClipboard.Visibility=adaptive ? Visibility.Visible : Visibility.Collapsed;
+        if(adaptive && SharedClipboard.IsChecked) StartClipboard(owner);
+        Sharpness.Visibility=FitButton.Visibility=FitWindow.Visibility=RemoteSize.Visibility=adaptive ? Visibility.Collapsed : Visibility.Visible;
         DisplayScale.Visibility=adaptive ? Visibility.Visible : Visibility.Collapsed;
         ScheduleResize();
         owner.LayoutChanged=(w,h,next,supported,error)=>Dispatcher.Invoke(()=>{
@@ -293,6 +315,9 @@ public partial class MainWindow
         CompositionTarget.Rendering-=Paint;
         framebuffer.Ready=null;
         sample.Stop();
+        StopClipboard();
+        ResolutionBadge.Visibility=Visibility.Collapsed;
+        ResolutionBadge.BeginAnimation(OpacityProperty,null);
         hide.Stop();
         if(fullscreen) ToggleFull(this,new RoutedEventArgs());
         Paint(null,EventArgs.Empty);

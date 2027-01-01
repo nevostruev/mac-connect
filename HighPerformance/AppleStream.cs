@@ -59,7 +59,7 @@ internal static class AppleStream
 
     // Keep CUDA callbacks and video mapping on one worker. The sender uses
     // its own TCP writer, so input need not wait for a new video frame.
-    public static void Run(TcpClient client,AppleControl control,string user,byte[] password,DynamicDisplay? display,
+    public static void Run(TcpClient client,AppleControl control,string user,byte[] password,DynamicDisplay? display,AppleClipboard pasteboard,
         Action<int,int,FrameBuffer> start,Action<int,int,FrameBuffer> resize,Action<uint,byte[]?> cursorChanged)
     {
         var socket=client.Client ?? throw new ObjectDisposedException(nameof(client));
@@ -91,8 +91,8 @@ internal static class AppleStream
             bool received=false;
             long started=0;
             using var decoder=new NvDecoder((w,h,pixels)=>{
+                bool firstPicture=!received;
                 received=true;
-                if(display!=null) display.Actual=layout;
                 if(frame==null || frame.Width!=w || frame.Height!=h)
                 {
                     bool initial=frame==null;
@@ -101,6 +101,7 @@ internal static class AppleStream
                 }
                 frame.Decoded("HEVC 444 · NVDEC",Stopwatch.GetTimestamp()-started);
                 frame.PublishVideo(pixels);
+                if(firstPicture) display?.Presented(layout);
             });
             using var offer=new MediaOffer();
             using var receiver=new SecureMedia(offer.VideoIn);
@@ -146,16 +147,17 @@ internal static class AppleStream
                     if(pending==0 && request!=sent && request!=layout)
                     {
                         control.Send(request.Configuration());
+                        display.ResizeSent(request);
                         sent=request;
                         pending=now;
                     }
                 }
                 if(socket.Poll(0,SelectMode.SelectRead))
                 {
-                    var msg=control.Receive();
+                    var msg=pasteboard.Consume(control.Receive());
                     lastControl=now;
-                    if(msg.Length>=20 && msg[0]==0 && ReadInt32BigEndian(msg.AsSpan(12))==1010
-                        && ReadUInt16BigEndian(msg.AsSpan(18))==3)
+                    if(msg.Length>=20 && msg[0]==0 && ReadInt32BigEndian(msg[12..])==1010
+                        && ReadUInt16BigEndian(msg[18..])==3)
                         throw new IOException("The Mac declined High Performance. Select Standard.");
                     var previous=layout;
                     bool changed=cursors.Update(msg,report);
@@ -163,7 +165,7 @@ internal static class AppleStream
                     {
                         pending=0;
                         if(previous!=null && previous!=layout) break;
-                        if(received) display.Actual=layout;
+                        if(received) display.Presented(layout);
                     }
                     if(changed && now-lastFullRequest>=500)
                     {

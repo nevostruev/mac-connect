@@ -48,5 +48,24 @@ internal sealed record DisplayMode(int Width,int Height,int PixelsWide,int Pixel
 internal sealed class DynamicDisplay(DisplayMode initial)
 {
     public volatile DisplayMode Requested=initial;
-    public volatile DisplayMode? Actual;
+    public DisplayMode? Actual => actual;
+    volatile DisplayMode? actual;
+    // The stream thread owns the transition. A new layout can arrive well
+    // before its first video frame, while the previous picture is still up.
+    DisplayMode? target;
+    public Action<DisplayMode,DisplayMode?>? ResizeProgress;
+
+    public void ResizeSent(DisplayMode mode)
+    {
+        target=mode;
+        ResizeProgress?.Invoke(mode,null);
+    }
+
+    public void Presented(DisplayMode? mode)
+    {
+        actual=mode;
+        if(target==null || mode==null) return;
+        ResizeProgress?.Invoke(target,mode);
+        target=null;
+    }
 }
