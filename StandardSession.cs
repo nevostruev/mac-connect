@@ -1,0 +1,127 @@
+using System.IO;
+using System.Net.Sockets;
+using System.Numerics;
+using System.Security.Cryptography;
+using System.Text;
+using static System.Buffers.Binary.BinaryPrimitives;
+
+internal sealed class StandardSession : Session
+{
+    NetworkStream stream=null!;
+    int width,height;
+    volatile RemoteScreen? screen;
+
+    async Task<byte[]> Read(int size)
+    {
+        byte[] data = new byte[size];
+        await stream.ReadExactlyAsync(data);
+        return data;
+    }
+
+    async Task Skip(int size)
+    {
+        if (size < 0 || size > 4194304) throw new InvalidDataException("Invalid message length.");
+        await Read(size);
+    }
+
+    static BigInteger Number(byte[] bytes) => new(bytes, true, true);
+    static byte[] Fixed(BigInteger value, int length)
+    {
+        var result = new byte[length];
+        value.TryWriteBytes(result.AsSpan(length - value.GetByteCount(true)), out _, true, true);
+        return result;
+    }
+
+    async Task Login(string user, byte[] password)
+    {
+        if (Encoding.ASCII.GetString(await Read(12)) is not ("RFB 003.889\n" or "RFB 003.008\n"))
+            throw new InvalidDataException("Expected macOS Screen Sharing or RFB 3.8.");
+        await stream.WriteAsync("RFB 003.008\n"u8.ToArray());
+        var methods = await Read((await Read(1))[0]);
+        if (!methods.Contains((byte)30)) throw new IOException("Mac account authentication unavailable. Check Screen Sharing.");
+        await stream.WriteAsync(new byte[]{30});
+        int generator = ReadUInt16BigEndian(await Read(2));
+        int size = ReadUInt16BigEndian(await Read(2));
+        if (size is < 64 or > 512) throw new InvalidDataException("Invalid ARD key size.");
+        var modulus = Number(await Read(size));
+        var peer = Number(await Read(size));
+        if (modulus.GetBitLength() < size*8-7 || modulus.IsEven || generator < 2 || peer < 2 || peer >= modulus-1)
+            throw new InvalidDataException("Invalid ARD parameters.");
+        var secret = Number(RandomNumberGenerator.GetBytes(32)) + 2;
+        var pub = Fixed(BigInteger.ModPow(generator, secret, modulus), size);
+        var shared = Fixed(BigInteger.ModPow(peer, secret, modulus), size);
+        var credentials = RandomNumberGenerator.GetBytes(128);
+        try
+        {
+            if (Encoding.UTF8.GetByteCount(user)>63 || password.Length>63)
+                throw new ArgumentException("Mac username and password must each fit in 63 UTF-8 bytes.");
+            credentials[Encoding.UTF8.GetBytes(user, credentials)] = 0;
+            password.CopyTo(credentials,64);
+            credentials[64+password.Length] = 0;
+            // Legacy ARD type 30 specifies MD5 and AES-ECB for this credential block.
+            using var aes = Aes.Create();
+            aes.Key = MD5.HashData(shared);
+            await stream.WriteAsync(aes.EncryptEcb(credentials, PaddingMode.None));
+            await stream.WriteAsync(pub);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(shared);
+            CryptographicOperations.ZeroMemory(credentials);
+        }
+        if (ReadInt32BigEndian(await Read(4)) != 0) throw new IOException("Sign-in rejected. Check account and sharing permissions.");
+    }
+
+    protected override async Task Serve(NetworkStream connection,string user,byte[] password,Action<int,int,FrameBuffer> start)
+    {
+        stream=connection;
+        try { await Login(user,password); }
+        finally { CryptographicOperations.ZeroMemory(password); }
+        await stream.WriteAsync(new byte[]{1});
+        var info = await Read(24);
+        width = ReadUInt16BigEndian(info);
+        height = ReadUInt16BigEndian(info.AsSpan(2));
+        if (width* (long)height is 0 or > 33554432) throw new IOException("Unsupported display size.");
+        await Skip(ReadInt32BigEndian(info.AsSpan(20)));
+        // Little-endian BGRX, prefer CopyRect and lossless compression.
+        await stream.WriteAsync(new byte[]{0,0,0,0,32,24,0,1,0,255,0,255,0,255,16,8,0,0,0,0,
+            2,0,0,6,0,0,0,1,0,0,0,16,0,0,0,5,0,0,0,0,255,255,254,204,255,255,255,33});
+        var frame=new FrameBuffer(width,height);
+        start(width,height,frame);
+        using var decoder=new RfbDecoder(stream,frame);
+        decoder.RequestNext=Request;
+        decoder.LayoutChanged=(w,h,next,display,error)=>{
+            width=w;
+            height=h;
+            screen=display;
+            LayoutChanged?.Invoke(w,h,next,display!=null,error);
+        };
+        var writer = WriteLoop();
+        try
+        {
+            Request(false);
+            while(true) decoder.Update();
+        }
+        finally { Dispose(); await writer; }
+    }
+
+    internal void Resize(int w,int h)
+    {
+        var current=screen;
+        if(current==null) return;
+        var message=new byte[24];
+        message[0]=251;
+        message[6]=1;
+        WriteUInt16BigEndian(message.AsSpan(2),(ushort)w);
+        WriteUInt16BigEndian(message.AsSpan(4),(ushort)h);
+        WriteInt32BigEndian(message.AsSpan(8),current.Id);
+        message.AsSpan(2,4).CopyTo(message.AsSpan(16));
+        WriteInt32BigEndian(message.AsSpan(20),current.Flags);
+        Send(message);
+    }
+
+    void Request(bool incremental) => Send([3,(byte)(incremental?1:0),0,0,0,0,
+        (byte)(width>>8),(byte)width,(byte)(height>>8),(byte)height]);
+
+    protected override ValueTask WritePacket(byte[] data)=>stream.WriteAsync(data.AsMemory());
+}

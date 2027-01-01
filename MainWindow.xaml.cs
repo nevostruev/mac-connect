@@ -69,9 +69,7 @@ public partial class MainWindow : Window
         var saved=SavedWindow.Load(mac,User.Text.Trim(),adaptive);
         string? saveError=null;
         Library.IsEnabled=Fields.IsEnabled=false;
-        var current = session = new Session {
-            Display=adaptive ? new(ViewportMode(saved.Size)) : null
-        };
+        Session current=session=adaptive ? new HighPerformanceSession(new(ViewportMode(saved.Size))) : new StandardSession();
         using var cursors=new MacConnect.HP.CursorCache();
         current.CursorChanged=(id,image)=>Dispatcher.InvokeAsync(()=>{
             if(current==session) Screen.Cursor=cursors.Select(id,image);

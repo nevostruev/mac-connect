@@ -13,7 +13,7 @@ internal sealed class ClipboardSync
     readonly Action<string> notice;
     uint requestId;
     ClipboardUpload? upload;
-    Session? owner;
+    HighPerformanceSession? owner;
 
     internal ClipboardSync(Dispatcher dispatcher,Action<string> notice)
     {
@@ -22,9 +22,9 @@ internal sealed class ClipboardSync
         timer.Tick+=(_,_)=>Flush(false);
     }
 
-    internal void Start(Session session)
+    internal void Start(HighPerformanceSession session)
     {
-        if(!session.HighPerformance || owner==session) return;
+        if(owner==session) return;
         Stop();
         owner=session;
         var current=upload=new ClipboardUpload(GetClipboardSequenceNumber,Clipboard.GetText);

@@ -47,7 +47,7 @@ static class WindowTests
         w.SharedClipboard.IsChecked=false;
         var mode=DisplayMode.Fit(1280,720,100);
         var display=new DynamicDisplay(mode);
-        using var owner=new Session {Display=display};
+        using var owner=new HighPerformanceSession(display);
         var first=new FrameBuffer(4,4);
         w.StartDisplay(owner,first,new Computer("Test","localhost",5900));
         void Drain()=>w.Dispatcher.Invoke(()=>{},DispatcherPriority.Background);
@@ -107,7 +107,7 @@ static class WindowTests
         w.EndDisplay();
         Console.WriteLine("PASS: resize badge placement, retained image, blur and first paint");
 
-        using var standard=new Session();
+        using var standard=new StandardSession();
         w.StartDisplay(standard,new FrameBuffer(4,4),new Computer("Test","localhost",5900));
         Check(w.ClipboardButton.Visibility==Visibility.Collapsed && w.FitButton.Visibility==Visibility.Visible,"ARD tools");
         w.EndDisplay();

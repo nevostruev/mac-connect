@@ -141,7 +141,7 @@ static class GpuProbe
         w.SharedClipboard.IsChecked=false;
         var mode=DisplayMode.Fit(image.PixelWidth,image.PixelHeight,100);
         var display=new DynamicDisplay(mode);
-        using var session=new Session{Display=display};
+        using var session=new HighPerformanceSession(display);
         w.StartDisplay(session,new FrameBuffer(4,4),new Computer("Probe","localhost",5900));
         w.Screen.Source=image;
         void Layout(int width,int height)

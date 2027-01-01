@@ -136,10 +136,10 @@ static class VideoTests
         buffer.PublishVideo(pixels);
         Check(buffer.Pixel(1,0)==3);
         byte[] pointer=[5,12,0,0,0,0];
-        Session.MapAppleInput(pointer);
+        HighPerformanceSession.MapAppleInput(pointer);
         Check(pointer[1]==10);
         byte[] key=[4,1,0,0,0,0,255,231];
-        Session.MapAppleInput(key);
+        HighPerformanceSession.MapAppleInput(key);
         Check(key[7]==233);
         Console.WriteLine("PASS: Apple offer, media authentication, replay, rollover, HEVC order and recovery, frame publication and input mapping");
     }

@@ -148,7 +148,7 @@ public partial class MainWindow
     void ResizeRemote(object sender,RoutedEventArgs e)
     {
         string[] size=((string)((MenuItem)sender).Tag).Split(',');
-        session?.Resize(int.Parse(size[0]),int.Parse(size[1]));
+        (session as StandardSession)?.Resize(int.Parse(size[0]),int.Parse(size[1]));
     }
 
     readonly DispatcherTimer resizeDelay=new(){Interval=TimeSpan.FromMilliseconds(250)};
@@ -224,7 +224,7 @@ public partial class MainWindow
 
     void ToggleClipboard(object sender,RoutedEventArgs e)
     {
-        if(session is not {HighPerformance:true} owner) return;
+        if(session is not HighPerformanceSession owner) return;
         SavePreference(Preference.SharedClipboard,SharedClipboard.IsChecked ? 1 : 0);
         if(SharedClipboard.IsChecked) clipboard.Start(owner);
         else clipboard.Stop(unsubscribe:true);
@@ -278,7 +278,7 @@ public partial class MainWindow
                 if(session==owner && framebuffer!=null) ShowResolution(requested,applied);
             });
         SharedClipboard.Visibility=adaptive ? Visibility.Visible : Visibility.Collapsed;
-        if(adaptive && SharedClipboard.IsChecked) clipboard.Start(owner);
+        if(owner is HighPerformanceSession hp && SharedClipboard.IsChecked) clipboard.Start(hp);
         Sharpness.Visibility=FitButton.Visibility=FitWindow.Visibility=RemoteSize.Visibility=adaptive ? Visibility.Collapsed : Visibility.Visible;
         DisplayScale.Visibility=adaptive ? Visibility.Visible : Visibility.Collapsed;
         ScheduleResize();

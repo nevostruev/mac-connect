@@ -1,0 +1,50 @@
+using MacConnect.HP;
+using System.Net.Sockets;
+using static System.Buffers.Binary.BinaryPrimitives;
+
+internal sealed class HighPerformanceSession(DynamicDisplay display) : Session
+{
+    internal override DynamicDisplay Display=>display;
+    internal readonly AppleClipboard Pasteboard=new();
+    internal void SendClipboard(byte[] packet)=>Send(packet);
+    AppleControl control=null!;
+
+    protected override async Task Serve(NetworkStream connection,string user,byte[] password,Action<int,int,FrameBuffer> start)
+    {
+        using var channel=new AppleControl(connection);
+        control=channel;
+        var input=WriteLoop();
+        try
+        {
+            AppleStream.Run(socket,channel,user,password,Display,Pasteboard,start,
+                (w,h,frame)=>LayoutChanged?.Invoke(w,h,frame,false,0),
+                (id,image)=>CursorChanged?.Invoke(id,image));
+        }
+        finally { Dispose(); await input; }
+    }
+
+    protected override void PrepareInput(byte[] data)=>MapAppleInput(data);
+
+    protected override ValueTask WritePacket(byte[] data)
+    {
+        control.Send(data);
+        return ValueTask.CompletedTask;
+    }
+
+    // Apple 3.889 swaps middle/right buttons and the Meta/Alt modifiers.
+    internal static void MapAppleInput(Span<byte> message)
+    {
+        if(message[0]==5)
+        {
+            int mask=message[1];
+            message[1]=(byte)((mask&~6)|((mask&2)<<1)|((mask&4)>>1));
+        }
+        else if(message[0]==4)
+        {
+            int key=ReadInt32BigEndian(message[4..]);
+            if(key is >=0xffe7 and <=0xffea)
+                WriteInt32BigEndian(message[4..],key<0xffe9 ? key+2 : key-2);
+        }
+    }
+
+}

@@ -24,7 +24,7 @@ VideoTests.Run();
 await InputQueueTests.Run();
 using var listener=new TcpListener(IPAddress.Loopback,0);
 listener.Start();
-using var client=new Session();
+using var client=new StandardSession();
 var password="test"u8.ToArray();
 FrameBuffer? desktop=null;
 bool benchmark=args.Contains("--bench");
