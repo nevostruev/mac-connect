@@ -1,7 +1,7 @@
 using Microsoft.Win32;
 
 // Names match the existing per-user DWORD values.
-internal enum Preference { DisplayScale, ScrollSpeed, SharpenLevel, SharedClipboard, SkipArdWarning }
+internal enum Preference { DisplayScale, ScrollSpeed, SharpenEnabled, SharedClipboard, SkipArdWarning }
 
 internal static class Preferences
 {

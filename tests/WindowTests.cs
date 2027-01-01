@@ -105,21 +105,11 @@ static class WindowTests
         Console.WriteLine("PASS: flush toolbar edge and focusable desktop without a focus outline");
         Check(w.ClipboardButton.Visibility==Visibility.Visible && w.FitButton.Visibility==Visibility.Collapsed,"HEVC tools");
         Check(w.More.ContextMenu.Items.Contains(w.Sharpness) && w.Sharpness.Visibility==Visibility.Visible &&
-            w.Sharpness.Items.Count==3,"Sharpen menu in HEVC");
-        var levels=w.Sharpness.Items.Cast<System.Windows.Controls.MenuItem>().ToArray();
-        foreach(int? level in new int?[]{0,1,2,99,null})
-        {
-            w.LoadSharpenLevel(level);
-            int expected=level is 0 or 2 ? level.Value : 1;
-            Check(levels[expected]==levels.Single(item=>item.IsChecked),"selected sharpening level");
-        }
-        Check((w.Screen.Effect is DesktopSharpen { Strong:false })==w.Sharpness.IsEnabled,"Normal default");
-        w.LoadSharpenLevel(0);
+            w.Sharpness.IsCheckable,"Sharpen menu in HEVC");
+        w.Sharpness.IsChecked=false;
         Check(w.Screen.Effect==null,"disable HEVC sharpening");
-        w.LoadSharpenLevel(2);
-        Check((w.Screen.Effect is DesktopSharpen { Strong:true })==w.Sharpness.IsEnabled,"enable HEVC sharpening");
-        w.LoadSharpenLevel(1);
-        Check((w.Screen.Effect is DesktopSharpen { Strong:false })==w.Sharpness.IsEnabled,"return to Normal");
+        w.Sharpness.IsChecked=true;
+        Check((w.Screen.Effect is DesktopSharpen)==w.Sharpness.IsEnabled,"enable HEVC sharpening");
         using(var gpu=new GpuPresenter())
         {
             try
@@ -156,8 +146,8 @@ static class WindowTests
         display.ResizeSent(target);
         Drain();
         Check(w.Screen.Effect is BlurEffect && w.ResolutionBadge.Effect==null,"blur scope");
-        w.LoadSharpenLevel(0);
-        w.LoadSharpenLevel(2);
+        w.Sharpness.IsChecked=false;
+        w.Sharpness.IsChecked=true;
         Check(w.Screen.Effect is BlurEffect,"resize feedback takes priority");
         foreach(bool full in new[]{false,true})
         foreach(bool stats in new[]{false,true})
@@ -179,8 +169,8 @@ static class WindowTests
         Check(w.Screen.Source==original,"retained desktop");
         display.Presented(target);
         Drain();
-        Check((w.Screen.Effect is DesktopSharpen { Strong:true })==w.Sharpness.IsEnabled,"restore sharpening after resize");
-        w.LoadSharpenLevel(0);
+        Check((w.Screen.Effect is DesktopSharpen)==w.Sharpness.IsEnabled,"restore sharpening after resize");
+        w.Sharpness.IsChecked=false;
         display.ResizeSent(mode);
         display.Presented(target);
         Drain();
@@ -207,9 +197,9 @@ static class WindowTests
         }
         Check(w.ClipboardButton.Visibility==Visibility.Collapsed && w.FitButton.Visibility==Visibility.Visible,"ARD tools");
         Check(w.Sharpness.Visibility==Visibility.Visible && w.Screen.Effect==null,"Sharpen menu in Standard");
-        w.LoadSharpenLevel(2);
-        Check((w.Screen.Effect is DesktopSharpen { Strong:true })==w.Sharpness.IsEnabled,"enable Standard sharpening");
-        Console.WriteLine("PASS: Sharpen levels in both modes and resize blur priority");
+        w.Sharpness.IsChecked=true;
+        Check((w.Screen.Effect is DesktopSharpen)==w.Sharpness.IsEnabled,"enable Standard sharpening");
+        Console.WriteLine("PASS: Sharpen toggle in both modes and resize blur priority");
         w.Desktop.Measure(bounds.Size);
         w.Desktop.Arrange(bounds);
         void WaitForAnimation(Task done)

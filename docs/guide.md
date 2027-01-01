@@ -24,7 +24,7 @@ Press **F11** for fullscreen. Move the pointer to the top edge to reveal the too
 
 Mac Connect remembers the last normal window size separately for each host, port, username and mode. Maximizing or entering fullscreen preserves that size. Reconnecting fits the window inside the current work area. The login window keeps its own size.
 
-Use **… → Sharpen** to choose **Off**, **Normal** (default) or **Strong**. Strong adds more contrast to soft edges. The GPU filter works at any scale on supported hardware. Both connection modes share the setting.
+Toggle **… → Sharpen** to turn strong GPU sharpening on or off. It defaults to on and works at any display scale on supported hardware. Both connection modes share the setting.
 
 ### High Performance
 

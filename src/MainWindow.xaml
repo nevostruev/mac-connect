@@ -288,11 +288,8 @@
         <Separator/>
         <MenuItem Name="SharedClipboard" Header="Shared Clipboard" IsCheckable="True"
                   Click="ToggleClipboard" ToolTip="Share newly copied text in both directions, even in the background. Remembered for all HEVC connections."/>
-        <MenuItem Name="Sharpness" Header="Sharpen">
-         <MenuItem Header="Off" Tag="0" IsCheckable="True" Click="SetSharpenLevel"/>
-         <MenuItem Header="Normal" Tag="1" IsCheckable="True" Click="SetSharpenLevel"/>
-         <MenuItem Header="Strong" Tag="2" IsCheckable="True" Click="SetSharpenLevel"/>
-        </MenuItem>
+        <MenuItem Name="Sharpness" Header="Sharpen" IsCheckable="True" IsChecked="True"
+                  Click="ToggleSharpness" ToolTip="Increase edge contrast on the remote desktop."/>
         <MenuItem Name="ShowStats" Header="Performance" InputGestureText="Ctrl+Shift+F12"
                   IsCheckable="True" Checked="StatsChanged" Unchecked="StatsChanged"/>
        </ContextMenu></Button.ContextMenu>
