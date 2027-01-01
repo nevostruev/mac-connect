@@ -198,7 +198,7 @@
      <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#EF5350"/></Trigger></Style.Triggers>
     </Style>
    </Grid.Resources>
-   <Border Name="Lift" Visibility="Collapsed" Background="#101114" IsHitTestVisible="False">
+   <Border Name="Lift" Visibility="Collapsed" Background="{DynamicResource {x:Static SystemColors.ControlBrushKey}}" IsHitTestVisible="False">
     <Border.Effect><DropShadowEffect BlurRadius="24" ShadowDepth="5" Opacity=".36"/></Border.Effect>
    </Border>
    <Grid Name="Viewport" Margin="0,44,0,0" Background="#101114" UseLayoutRounding="True">

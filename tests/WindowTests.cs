@@ -172,18 +172,35 @@ static class WindowTests
         Check(w.ClipboardButton.Visibility==Visibility.Collapsed && w.FitButton.Visibility==Visibility.Visible,"ARD tools");
         w.Desktop.Measure(bounds.Size);
         w.Desktop.Arrange(bounds);
-        foreach(bool returning in new[]{false,true})
+        void WaitForAnimation(Task done)
         {
-            var done=w.AnimateDesktop(returning);
-            Check(w.Lift.Visibility==Visibility.Visible && !done.IsCompleted,"animation started");
+            Check(!done.IsCompleted,"animation started");
             var pump=new DispatcherFrame();
             done.GetAwaiter().OnCompleted(()=>w.Dispatcher.InvokeAsync(()=>pump.Continue=false));
             Dispatcher.PushFrame(pump);
-            Check(w.Desktop.RenderTransform.Value.IsIdentity && w.Desktop.Opacity==1 &&
-                w.Lift.Visibility==Visibility.Collapsed && w.Login.IsHitTestVisible,"animation cleanup");
-            Check((w.Login.Visibility==Visibility.Visible)==returning &&
-                (w.Desktop.Visibility==Visibility.Collapsed)==returning,"transition destination");
+            done.GetAwaiter().GetResult();
         }
+        var entrance=w.AnimateEntrance();
+        Check(w.Lift.Visibility==Visibility.Visible && w.Lift.Background==SystemColors.ControlBrush,
+            "system toolbar color during entrance");
+        WaitForAnimation(entrance);
+        Check(w.Desktop.RenderTransform.Value.IsIdentity && w.Desktop.Opacity==1 &&
+            w.Lift.Visibility==Visibility.Collapsed && w.Login.IsHitTestVisible &&
+            w.Login.Visibility==Visibility.Collapsed,"entrance cleanup");
+
+        // Physical pixels on a second monitor at 150%, left of the original library.
+        var moved=new Rect(-1800,270,1440,810);
+        var destination=new Rect(176,280,240,135);
+        var transform=MainWindow.ReturnTransform(moved,destination);
+        var frame=new System.Windows.Controls.Border { Width=moved.Width,Height=moved.Height };
+        WaitForAnimation(MainWindow.Animate(frame,transform,true));
+        var landed=Rect.Transform(new Rect(moved.Size),frame.RenderTransform.Value);
+        landed.Offset(moved.X,moved.Y);
+        Check((landed.TopLeft-destination.TopLeft).Length<.01 &&
+            (landed.BottomRight-destination.BottomRight).Length<.01,$"return to original screen coordinates {landed}");
+        Check(frame.Opacity<.001,$"return fade {frame.Opacity}");
+        var shifted=MainWindow.ReturnTransform(new Rect(550,320,960,540),destination);
+        Check(shifted.OffsetX==-374 && shifted.OffsetY==-40,"return after moving down and right");
         Console.WriteLine("PASS: card and manual transitions, first frame, disconnect and animation cleanup");
         w.EndDisplay();
         w.Close();

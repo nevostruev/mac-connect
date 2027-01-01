@@ -214,6 +214,33 @@ static class GpuProbe
             throw new Exception("Unexpected offscreen contrast during resize");
         Console.WriteLine("PASS: D3DImage resize, separate badge, rendered blur and restored contrast");
         if(w.Screen.Effect!=null || w.Screen.Source!=image) throw new Exception("D3DImage restore");
+        if(image.PixelWidth==1920)
+        {
+            var from=new Rect(410,260,480,270);
+            var to=new Rect(40,60,240,135);
+            var area=Rect.Union(from,to);
+            var overlay=new MainWindow.ReturnOverlay(from,area,image,44) { Opacity=0 };
+            try
+            {
+                if(!overlay.Place(area)) throw new Exception("Overlay placement");
+                overlay.UpdateLayout();
+                var frame=overlay.Frame;
+                if(frame.Background!=SystemColors.ControlBrush || frame.Padding.Top!=44)
+                    throw new Exception("Return toolbar color or height");
+                void Verify(Rect expected)
+                {
+                    if((frame.PointToScreen(new Point())-expected.TopLeft).Length>2 ||
+                       (frame.PointToScreen(new Point(frame.ActualWidth,frame.ActualHeight))-expected.BottomRight).Length>2)
+                        throw new Exception("Overlay screen bounds");
+                }
+                Verify(from);
+                frame.RenderTransform=new MatrixTransform(MainWindow.ReturnTransform(from,to));
+                overlay.UpdateLayout();
+                Verify(to);
+                Console.WriteLine("PASS: transparent GPU overlay starts and ends at physical screen bounds");
+            }
+            finally { overlay.Close(); }
+        }
         w.Screen.Source=null;
         w.EndDisplay();
         w.Close();

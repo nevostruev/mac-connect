@@ -304,7 +304,7 @@ public partial class MainWindow
         if(session?.HighPerformance==true) DestinationTitle.Text+="   ·   HEVC";
         Numbers.Text="Measuring…";
         RestoreSessionSize(saved?.Size,adaptive);
-        if(CanAnimate) AnimateDesktop(false);
+        if(CanAnimate) AnimateEntrance();
         else FinishTransition();
         UpdateSharpening();
         sample.Start();
@@ -329,7 +329,7 @@ public partial class MainWindow
         else if(framebuffer.HasPendingPaint) CompositionTarget.Rendering+=Paint;
     }
 
-    internal void EndDisplay(bool deferRestore=false)
+    internal void EndDisplay()
     {
         if(framebuffer==null) return;
         CompositionTarget.Rendering-=Paint;
@@ -349,6 +349,6 @@ public partial class MainWindow
         Screen.Effect=null;
         FinishTransition();
         ClearWaiting();
-        if(!deferRestore) RestoreLogin();
+        RestoreLogin();
     }
 }

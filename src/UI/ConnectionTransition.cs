@@ -1,3 +1,5 @@
+using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -5,12 +7,14 @@ using System.Windows.Media.Animation;
 public partial class MainWindow
 {
     bool CanAnimate => IsVisible && WindowState!=WindowState.Minimized && SystemParameters.ClientAreaAnimation;
-    Size librarySize;
+    Rect openingCard;
 
     void PrepareEntrance()
     {
         hasFrame=false;
-        librarySize=Login.RenderSize;
+        openingCard=CanAnimate ? ScreenBounds(Login,CardBounds()) : Rect.Empty;
+        Login.MaxWidth=Login.ActualWidth;
+        Login.MaxHeight=Login.ActualHeight;
         var card=(Tabs.SelectedIndex==0 ? Computers : Saved).SelectedItem as Card;
         PreviewImage.Source=card?.Account==Account() ? card?.Preview : null;
         Waiting.Visibility=Visibility.Visible;
@@ -23,8 +27,8 @@ public partial class MainWindow
            list.ItemContainerGenerator.ContainerFromItem(list.SelectedItem) is FrameworkElement item &&
            item.IsVisible && item.ActualWidth>0 && item.ActualHeight>0)
         {
-            var bounds=new Rect(item.TranslatePoint(new Point(),Desktop),item.RenderSize);
-            bounds.Intersect(new Rect(list.TranslatePoint(new Point(),Desktop),list.RenderSize));
+            var bounds=new Rect(item.TranslatePoint(new Point(),Login),item.RenderSize);
+            bounds.Intersect(new Rect(list.TranslatePoint(new Point(),Login),list.RenderSize));
             if(bounds.Width>20 && bounds.Height>20) return bounds;
         }
         return Rect.Empty;
@@ -43,24 +47,90 @@ public partial class MainWindow
         return matrix;
     }
 
-    // Animate the compositor transform only. Resizing the real window every tick
-    // would also send a stream of resolution requests to the Mac.
-    internal Task AnimateDesktop(bool returning)
+    static Rect ScreenBounds(FrameworkElement element,Rect bounds) => bounds.IsEmpty ? Rect.Empty :
+        new Rect(element.PointToScreen(bounds.TopLeft),element.PointToScreen(bounds.BottomRight));
+
+    internal Task AnimateEntrance()
     {
-        // Keep the same card layout in both directions even in a larger session.
-        Login.MaxWidth=librarySize.Width;
-        Login.MaxHeight=librarySize.Height;
         Login.IsHitTestVisible=false;
-        Login.Visibility=Visibility.Visible;
         UpdateLayout();
         if(Desktop.ActualWidth<=0 || Desktop.ActualHeight<=0) { FinishTransition(); return Task.CompletedTask; }
+        var card=openingCard.IsEmpty ? Rect.Empty :
+            new Rect(Desktop.PointFromScreen(openingCard.TopLeft),Desktop.PointFromScreen(openingCard.BottomRight));
+        Lift.Visibility=Visibility.Visible;
+        return Animate(Desktop,EntranceTransform(Desktop.RenderSize,card),false,FinishTransition);
+    }
+
+    // Use physical pixels throughout the overlay. Each endpoint can have its own
+    // monitor scale, and the restored library need not overlap the session at all.
+    internal static Matrix ReturnTransform(Rect sessionBounds,Rect target)
+    {
+        target.Offset(-sessionBounds.X,-sessionBounds.Y);
+        return EntranceTransform(sessionBounds.Size,target);
+    }
+
+    async Task AnimateReturn(Rect from,double bar)
+    {
+        Desktop.Visibility=Visibility.Collapsed;
+        Login.Visibility=Visibility.Visible;
+        UpdateLayout();
+        var card=CardBounds();
+        if(card.IsEmpty)
+            card=Rect.Transform(new Rect(Login.RenderSize),EntranceTransform(Login.RenderSize,Rect.Empty));
+        var to=ScreenBounds(Login,card);
+        if(to.Width<=0 || to.Height<=0) return;
+        var area=Rect.Union(from,to);
+        // Avoid allocating a huge transparent surface on widely separated monitors.
+        if(area.Width*area.Height>32000000) return;
+        var overlay=new ReturnOverlay(from,area,Screen.Source,bar) { Owner=this };
+        try
+        {
+            if(overlay.Place(area))
+                await Animate(overlay.Frame,ReturnTransform(from,to),true);
+        }
+        finally { overlay.Close(); }
+    }
+
+    internal sealed class ReturnOverlay : Window
+    {
+        internal Border Frame { get; }
+
+        internal ReturnOverlay(Rect from,Rect area,ImageSource source,double bar)
+        {
+            WindowStyle=WindowStyle.None;
+            ResizeMode=ResizeMode.NoResize;
+            AllowsTransparency=true;
+            Background=Brushes.Transparent;
+            ShowActivated=ShowInTaskbar=IsHitTestVisible=false;
+            Width=Height=1;
+            Frame=new Border {
+                Width=from.Width,Height=from.Height,Background=SystemColors.ControlBrush,
+                Padding=new Thickness(0,Math.Clamp(bar,0,from.Height),0,0),
+                Child=new Border { Background=Brushes.Black,Child=new Image { Source=source,Stretch=Stretch.Uniform } }
+            };
+            Canvas.SetLeft(Frame,from.Left-area.Left);
+            Canvas.SetTop(Frame,from.Top-area.Top);
+            var canvas=new Canvas { Width=area.Width,Height=area.Height,Children={Frame} };
+            Content=new Viewbox { Stretch=Stretch.Fill,Child=canvas };
+        }
+
+        internal bool Place(Rect area)
+        {
+            Show();
+            return SetWindowPos(new WindowInteropHelper(this).Handle,IntPtr.Zero,
+                (int)Math.Round(area.Left),(int)Math.Round(area.Top),
+                (int)Math.Round(area.Width),(int)Math.Round(area.Height),0x14);
+        }
+    }
+
+    // Never resize the live session for each tick of the animation.
+    internal static Task Animate(FrameworkElement surface,Matrix matrix,bool returning,Action? complete=null)
+    {
         var finished=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var matrix=EntranceTransform(Desktop.RenderSize,CardBounds());
         var scale=new ScaleTransform();
         var offset=new TranslateTransform();
         var transform=new TransformGroup { Children={scale,offset} };
-        Desktop.RenderTransform=transform;
-        Lift.Visibility=Visibility.Visible;
+        surface.RenderTransform=transform;
         var duration=TimeSpan.FromMilliseconds(returning ? 240 : 340);
         DoubleAnimation Motion(double small,double full)=>new(returning ? full : small,returning ? small : full,duration)
         {
@@ -68,11 +138,7 @@ public partial class MainWindow
         };
         var motion=Motion(matrix.M11,1);
         motion.Completed+=(_,_)=>{
-            if(Desktop.RenderTransform==transform)
-            {
-                if(returning) Desktop.Visibility=Visibility.Collapsed;
-                FinishTransition();
-            }
+            if(surface.RenderTransform==transform) complete?.Invoke();
             finished.SetResult();
         };
         scale.BeginAnimation(ScaleTransform.ScaleXProperty,motion);
@@ -81,7 +147,7 @@ public partial class MainWindow
         offset.BeginAnimation(TranslateTransform.YProperty,Motion(matrix.OffsetY,0));
         var fade=new DoubleAnimation(returning ? 1 : 0,returning ? 0 : 1,TimeSpan.FromMilliseconds(100))
             { BeginTime=returning ? duration-TimeSpan.FromMilliseconds(100) : TimeSpan.Zero };
-        Desktop.BeginAnimation(OpacityProperty,fade);
+        surface.BeginAnimation(OpacityProperty,fade);
         return finished.Task;
     }
 
