@@ -202,7 +202,7 @@ public partial class MainWindow
         SavePreference(Preference.DisplayScale,displayPercent);
     }
 
-    int wheelSpeed=3;
+    int wheelSpeed;
 
     void LoadPreferences()
     {
@@ -211,11 +211,8 @@ public partial class MainWindow
             displayPercent=scale;
         Sharpness.IsChecked=Preferences.Read(Preference.Sharpness) is not 0;
         SharedClipboard.IsChecked=Preferences.Read(Preference.SharedClipboard) is 1;
-        if(Preferences.Read(Preference.ScrollSpeed) is int saved &&
-           WheelSpeed.Items.Cast<MenuItem>().Any(item=>(string)item.Tag==saved.ToString()))
-            wheelSpeed=saved;
+        LoadWheelSpeed(Preferences.Read(Preference.ScrollSpeed));
         UpdateScaleMenu();
-        UpdateWheelMenu();
     }
 
     void ToggleClipboard(object sender,RoutedEventArgs e)
@@ -226,8 +223,10 @@ public partial class MainWindow
         else clipboard.Stop(unsubscribe:true);
     }
 
-    void UpdateWheelMenu()
+    internal void LoadWheelSpeed(int? saved)
     {
+        wheelSpeed=saved is int speed && WheelSpeed.Items.Cast<MenuItem>().Any(item=>(string)item.Tag==speed.ToString())
+            ? speed : 30;
         foreach(MenuItem item in WheelSpeed.Items)
         {
             item.IsCheckable=true;
@@ -237,8 +236,7 @@ public partial class MainWindow
 
     void SetWheelSpeed(object sender,RoutedEventArgs e)
     {
-        wheelSpeed=int.Parse((string)((MenuItem)sender).Tag);
-        UpdateWheelMenu();
+        LoadWheelSpeed(int.Parse((string)((MenuItem)sender).Tag));
         SavePreference(Preference.ScrollSpeed,wheelSpeed);
     }
 

@@ -13,6 +13,26 @@ static class ControlTests
         using var peer=await server.AcceptTcpClientAsync();
         using var entered=new ManualResetEventSlim();
         var stream=client.GetStream();
+        using(var sender=new AppleControl(stream,new HostTrust(null,_=>false)))
+        using(var receiver=new AppleControl(peer.GetStream(),new HostTrust(null,_=>false)))
+        {
+            peer.ReceiveTimeout=3000;
+            var material=System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+            sender.InitializeRecords(material);
+            receiver.InitializeRecords(material);
+            byte[] press=[5,20,0,1,0,2];
+            HighPerformanceSession.MapAppleInput(press);
+            byte[] release=[5,2,0,1,0,2];
+            var batch=Enumerable.Repeat<byte[]>([..press,..release],100).SelectMany(pair=>pair).ToArray();
+            sender.SendWheelBatch(batch);
+            byte[] key=[4,1,0,0,0,0,0,97];
+            sender.Send(key);
+            for(int i=0;i<100;i++)
+                if(!receiver.Receive().SequenceEqual(new byte[]{5,18,0,1,0,2}) || !receiver.Receive().SequenceEqual(release))
+                    throw new Exception("HEVC wheel records");
+            if(!receiver.Receive().SequenceEqual(key)) throw new Exception("Key after HEVC wheel batch");
+        }
+        Console.WriteLine("PASS: Turbo retains separate HEVC pointer records and following key");
         byte[] message=[0,0,0,1,..new byte[8],0,0,4,81,0,10,0,5,4,176,3,32,9,96,6,64];
         byte[] Receive()
         {

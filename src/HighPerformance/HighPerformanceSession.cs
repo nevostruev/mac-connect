@@ -38,6 +38,12 @@ internal sealed class HighPerformanceSession(DynamicDisplay display) : Session
         return ValueTask.CompletedTask;
     }
 
+    protected override ValueTask WriteWheelBatch(byte[] batch)
+    {
+        control.SendWheelBatch(batch);
+        return ValueTask.CompletedTask;
+    }
+
     // Apple 3.889 swaps middle/right buttons and the Meta/Alt modifiers.
     internal static void MapAppleInput(Span<byte> message)
     {

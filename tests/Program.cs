@@ -115,7 +115,7 @@ foreach(byte button in new byte[]{9,9,9,17,17,17,17,9,17})
     Check(Read(12).SequenceEqual(new byte[]{5,button,0,1,0,0,5,1,0,1,0,0}));
 Check(Read(8)[0]==4);
 Console.WriteLine("PASS: wheel speed, combined notches, fractional movement, reversal and held button");
-foreach(int speed in new[]{8,10,15,20,30})
+foreach(int speed in new[]{5,15,30,50,100})
 {
     client.Scroll(-240,speed,4,1,0);
     client.KeyEvent(98,false);
@@ -123,7 +123,12 @@ foreach(int speed in new[]{8,10,15,20,30})
         Check(Read(12).SequenceEqual(new byte[]{5,20,0,1,0,0,5,4,0,1,0,0}));
     Check(Read(8)[0]==4);
 }
-Console.WriteLine("PASS: 8x through 30x wheel batches preserve click and key ordering");
+client.Scroll(180,100,0,1,0);
+client.KeyEvent(98,true);
+for(int tick=0;tick<150;tick++)
+    Check(Read(12).SequenceEqual(new byte[]{5,8,0,1,0,0,5,0,0,1,0,0}));
+Check(Read(8)[0]==4);
+Console.WriteLine("PASS: 5x through 100x wheel batches preserve partial batches, clicks and key ordering");
 s.Write([0,0,0,1,0,2,0,0,0,1,0,1,0,0,0,0]);
 try { await run.WaitAsync(TimeSpan.FromSeconds(5)); throw new Exception("Accepted invalid rectangle"); }
 catch(InvalidDataException) { Console.WriteLine("PASS: ARD, raw frame, input, bounds rejection"); }

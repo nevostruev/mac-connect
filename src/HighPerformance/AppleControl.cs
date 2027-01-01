@@ -95,8 +95,8 @@ internal sealed class AppleControl(NetworkStream stream,HostTrust trust) : IDisp
             if(encoding!=1103) { Read(Word()); continue; }
             Read(4);
             var next=cipher.DecryptEcb(Read(32),PaddingMode.None);
-            incoming.Key=cipher.Key=next[..16]; tx=next[16..]; rx=tx.ToArray();
-            CryptographicOperations.ZeroMemory(next);
+            try { InitializeRecords(next); }
+            finally { CryptographicOperations.ZeroMemory(next); }
             stream.Write([18,0,0,2,0,1,0,0]);
             Thread.Sleep(200);
             if(mode!=null) Send(mode.Configuration());
@@ -104,6 +104,13 @@ internal sealed class AppleControl(NetworkStream stream,HostTrust trust) : IDisp
             return;
         }
         throw new IOException("Missing Apple media transport key.");
+    }
+
+    internal void InitializeRecords(byte[] material)
+    {
+        incoming.Key=cipher.Key=material[..16];
+        tx=material[16..];
+        rx=tx.ToArray();
     }
 
     static byte[] Digest(uint seq,byte[] plain)
@@ -118,21 +125,36 @@ internal sealed class AppleControl(NetworkStream stream,HostTrust trust) : IDisp
 
     public void Send(byte[] body)
     {
+        lock(sendLock) WriteRecord(stream,body);
+    }
+
+    // Apple expects a separate authenticated record for each pointer event.
+    // Combine only the final socket write, never the record bodies.
+    internal void SendWheelBatch(ReadOnlySpan<byte> batch)
+    {
+        if(batch.Length is 0 or >1200 || batch.Length%12!=0) throw new InvalidDataException();
         lock(sendLock)
         {
-            if(body.Length>65498) throw new InvalidDataException();
-            var plain=RandomNumberGenerator.GetBytes((body.Length+37)&~15);
-            try
-            {
-                WriteUInt16BigEndian(plain,(ushort)body.Length);
-                body.CopyTo(plain,2);
-                Digest(sent++,plain).CopyTo(plain,plain.Length-20);
-                var encrypted=cipher.EncryptCbc(plain,tx,PaddingMode.None);
-                tx=encrypted[^16..];
-                stream.Write([(byte)(encrypted.Length>>8),(byte)encrypted.Length,..encrypted]);
-            }
-            finally { CryptographicOperations.ZeroMemory(plain); }
+            using var output=new MemoryStream(batch.Length/6*34);
+            for(int i=0;i<batch.Length;i+=6) WriteRecord(output,batch.Slice(i,6));
+            stream.Write(output.GetBuffer(),0,(int)output.Length);
         }
+    }
+
+    void WriteRecord(Stream output,ReadOnlySpan<byte> body)
+    {
+        if(body.Length>65498) throw new InvalidDataException();
+        var plain=RandomNumberGenerator.GetBytes((body.Length+37)&~15);
+        try
+        {
+            WriteUInt16BigEndian(plain,(ushort)body.Length);
+            body.CopyTo(plain.AsSpan(2));
+            Digest(sent++,plain).CopyTo(plain,plain.Length-20);
+            var encrypted=cipher.EncryptCbc(plain,tx,PaddingMode.None);
+            tx=encrypted[^16..];
+            output.Write([(byte)(encrypted.Length>>8),(byte)encrypted.Length,..encrypted]);
+        }
+        finally { CryptographicOperations.ZeroMemory(plain); }
     }
 
     public byte[] Receive()

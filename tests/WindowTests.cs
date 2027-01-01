@@ -43,6 +43,15 @@ static class WindowTests
         Console.WriteLine("PASS: per-session window identity, size round trip and work area bounds");
 
         var w=new MainWindow();
+        var speeds=w.WheelSpeed.Items.Cast<System.Windows.Controls.MenuItem>().ToArray();
+        Check(speeds.Select(item=>(string)item.Tag).SequenceEqual(new[]{"5","15","30","50","100"}),"wheel presets");
+        foreach(int? savedSpeed in new int?[]{null,3,20,5,15,30,50,100})
+        {
+            w.LoadWheelSpeed(savedSpeed);
+            var expected=savedSpeed is null or 3 or 20 ? 30 : savedSpeed;
+            Check((string)speeds.Single(item=>item.IsChecked).Tag==expected.ToString(),"wheel selection");
+        }
+        Console.WriteLine("PASS: five scroll presets, saved selection and Medium default");
         // No Show(), network connection, preference writes or real clipboard changes.
         Check(w.VideoMode.IsSelected==AppleStream.Installed && w.StandardMode.IsSelected!=AppleStream.Installed,
             "startup connection mode");

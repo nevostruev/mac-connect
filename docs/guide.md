@@ -40,7 +40,7 @@ Manual remote resolution changes require a server advertising one screen through
 
 ### Mouse wheel
 
-Use **… → Scroll speed** to adjust the multiplier from 1× to 30×. The default is 3×. The checkmark shows the saved selection.
+Under **… → Scroll speed**, choose Slow (5×), Normal (15×), Medium (30×), Fast (50×) or Turbo (100×). Both connection modes remember the same selection. Medium is the default and replaces any saved speed that is no longer available.
 
 ## Shared Clipboard
 

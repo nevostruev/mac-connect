@@ -33,6 +33,7 @@ internal abstract class Session : IDisposable
     protected abstract Task Serve(NetworkStream connection,string user,byte[] password,Action<int,int,FrameBuffer> start);
     protected virtual void PrepareInput(byte[] data) {}
     protected abstract ValueTask WritePacket(byte[] data);
+    protected virtual ValueTask WriteWheelBatch(byte[] batch)=>WritePacket(batch);
 
     public async Task Run(string host,int port,string user,byte[] password,Action<int,int,FrameBuffer> start)
     {
@@ -79,13 +80,18 @@ internal abstract class Session : IDisposable
                 var (message,ticks,_)=item;
                 PrepareInput(message);
                 if(ticks==0) { await WritePacket(message); continue; }
-                var release=message.ToArray();
-                release[1]&=7;
-                for(int i=0;i<ticks;i++)
+                // Keep one Turbo notch in a single write. Combined notches reuse
+                // the same bounded batch without delaying the first wheel event.
+                int count=Math.Min(ticks,100);
+                var batch=new byte[count*12];
+                for(int i=0;i<batch.Length;i+=12)
                 {
-                    await WritePacket(message);
-                    await WritePacket(release);
+                    message.CopyTo(batch,i);
+                    message.CopyTo(batch,i+6);
+                    batch[i+7]&=7;
                 }
+                for(;ticks>=count;ticks-=count) await WriteWheelBatch(batch);
+                if(ticks>0) await WriteWheelBatch(batch[..(ticks*12)]);
             }
         }
         finally { Dispose(); }
@@ -100,7 +106,7 @@ internal abstract class Session : IDisposable
         // precision wheels, but don't let it delay a change of direction.
         if(delta==0) return;
         if(Math.Sign(delta)!=Math.Sign(wheelRemainder)) wheelRemainder=0;
-        int units=wheelRemainder+Math.Clamp(delta,-1200,1200)*Math.Clamp(speed,1,30);
+        int units=wheelRemainder+Math.Clamp(delta,-1200,1200)*Math.Clamp(speed,1,100);
         wheelRemainder=units%120;
         int button=units>0 ? 8 : 16;
         int ticks=Math.Abs(units/120);
