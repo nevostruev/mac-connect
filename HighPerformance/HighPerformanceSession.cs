@@ -16,7 +16,7 @@ internal sealed class HighPerformanceSession(DynamicDisplay display) : Session
         var input=WriteLoop();
         try
         {
-            AppleStream.Run(socket,channel,user,password,Display,Pasteboard,start,
+            AppleStream.Run(socket,channel,user,password,Display,Pasteboard,packet=>Send(packet),start,
                 (w,h,frame)=>LayoutChanged?.Invoke(w,h,frame,false,0),
                 (id,image)=>CursorChanged?.Invoke(id,image));
         }

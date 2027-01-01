@@ -59,7 +59,7 @@ internal static class AppleStream
 
     // Keep CUDA callbacks and video mapping on one worker. The sender uses
     // its own TCP writer, so input need not wait for a new video frame.
-    public static void Run(TcpClient client,AppleControl control,string user,byte[] password,DynamicDisplay? display,AppleClipboard pasteboard,
+    public static void Run(TcpClient client,AppleControl control,string user,byte[] password,DynamicDisplay display,AppleClipboard pasteboard,Action<byte[]> send,
         Action<int,int,FrameBuffer> start,Action<int,int,FrameBuffer> resize,Action<uint,byte[]?> cursorChanged)
     {
         var socket=client.Client ?? throw new ObjectDisposedException(nameof(client));
@@ -73,17 +73,11 @@ internal static class AppleStream
         FrameBuffer? frame=null;
         client.ReceiveTimeout=7000;
         client.SendTimeout=5000;
-        var sent=display?.Requested;
+        var sent=display.Requested;
         control.Start(user,password,sent);
         DisplayMode? layout=null;
         long pending=0;
-        Action<DisplayMode>? report=display==null ? null : mode=>layout=mode;
-        using var cursors=new AppleCursor(cursorChanged,AppleCursor.SystemSize);
-        void RequestCursor(bool full)
-        {
-            if(full) control.Send([3,0,0,0,0,0,255,255,255,255]);
-            else control.Send([3,1,0,0,0,0,0,1,0,1]);
-        }
+        using var worker=new ControlWorker(socket,control.Receive,send,pasteboard,cursorChanged);
         // Each confirmed layout change starts a new encoder and SRTP session.
         // Keep the authenticated control socket and UDP bindings across offers.
         while(true)
@@ -101,7 +95,7 @@ internal static class AppleStream
                 }
                 frame.Decoded("HEVC 444 · NVDEC",Stopwatch.GetTimestamp()-started);
                 frame.PublishVideo(pixels);
-                if(firstPicture) display?.Presented(layout);
+                if(firstPicture) display.Presented(layout);
             });
             using var offer=new MediaOffer();
             using var receiver=new SecureMedia(offer.VideoIn);
@@ -110,16 +104,14 @@ internal static class AppleStream
             byte[] packet=offer.Build();
             try { control.Send(packet); }
             finally { CryptographicOperations.ZeroMemory(packet); }
-            RequestCursor(true);
-            long nextCursor=Environment.TickCount64+100;
-            long lastFullRequest=0;
+            worker.RefreshCursor();
 
             var hevc=new HevcPackets((data,size,timestamp)=>{
                 started=Stopwatch.GetTimestamp();
                 decoder.Feed(data,size,timestamp);
             });
             byte[] buffer=new byte[8192];
-            long begin=Environment.TickCount64,feedback=0,lastKeyRequest=begin,lastControl=begin;
+            long begin=Environment.TickCount64,feedback=0,lastKeyRequest=begin;
             uint? source=null;
             var reorder=new PacketOrder(hevc);
             while(true)
@@ -137,48 +129,27 @@ internal static class AppleStream
                     lastKeyRequest=now;
                 }
                 if(!received && now-begin>8000) throw new IOException("No HEVC picture. Check UDP connectivity or select Standard.");
-                if(now-lastControl>15000) throw new IOException("High Performance control connection timed out.");
                 if(client.Client==null) return;
-                if(display!=null && received && layout!=null)
+                if(worker.TryLayout(out var confirmed) && confirmed!=null)
+                {
+                    var previous=layout;
+                    layout=confirmed;
+                    pending=0;
+                    if(previous!=null && previous!=layout) break;
+                    if(received) display.Presented(layout);
+                }
+                if(received && layout!=null)
                 {
                     if(pending!=0 && now-pending>5000)
                         throw new IOException("The Mac did not confirm the resize. Try Standard (ARD).");
                     var request=display.Requested;
                     if(pending==0 && request!=sent && request!=layout)
                     {
-                        control.Send(request.Configuration());
+                        send(request.Configuration());
                         display.ResizeSent(request);
                         sent=request;
                         pending=now;
                     }
-                }
-                if(socket.Poll(0,SelectMode.SelectRead))
-                {
-                    var msg=pasteboard.Consume(control.Receive());
-                    lastControl=now;
-                    if(msg.Length>=20 && msg[0]==0 && ReadInt32BigEndian(msg[12..])==1010
-                        && ReadUInt16BigEndian(msg[18..])==3)
-                        throw new IOException("The Mac declined High Performance. Select Standard.");
-                    var previous=layout;
-                    bool changed=cursors.Update(msg,report);
-                    if(display!=null && changed && layout!=null)
-                    {
-                        pending=0;
-                        if(previous!=null && previous!=layout) break;
-                        if(received) display.Presented(layout);
-                    }
-                    if(changed && now-lastFullRequest>=500)
-                    {
-                        RequestCursor(true);
-                        lastFullRequest=now;
-                        nextCursor=now+100;
-                    }
-                }
-                // Keep cursor metadata flowing without requesting a second video stream.
-                if(now>=nextCursor)
-                {
-                    RequestCursor(false);
-                    nextCursor=now+50;
                 }
                 reorder.Flush(now);
                 if(!video.Client.Poll(5000,SelectMode.SelectRead)) continue;
