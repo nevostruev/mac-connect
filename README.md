@@ -14,7 +14,7 @@ In High Performance mode, a small badge at the top center of the desktop shows t
 
 In High Performance (HEVC), click the clipboard button beside Fullscreen or choose **… → Shared Clipboard**. The button is highlighted when sharing is on. Both controls reflect the same setting, which is remembered across all Macs and app restarts. It defaults to off until you first enable it. While enabled, newly copied plain text is shared in both directions, even while the viewer is in the background. This includes sensitive text you copy. Connecting leaves both existing clipboards alone. Copy after connecting, then use left Ctrl+V to paste on the Mac.
 
-The viewer sends Unicode text only. It accepts up to 4 MiB of unpacked pasteboard data and sends up to 65,482 compressed bytes per copy. Images, files and formatting are not synced. Standard (ARD) sessions are unchanged.
+The viewer sends Unicode text only. It accepts up to 4 MiB of unpacked pasteboard data and sends up to 65,482 compressed bytes per copy. Images, files and formatting are not synced. If a new Windows copy cannot be shared, left Ctrl+V shows a notice and skips the paste to avoid inserting stale Mac text. Standard (ARD) sessions are unchanged.
 
 ## Connection mode
 

@@ -40,6 +40,35 @@ static class ClipboardTests
         WriteInt32BigEndian(packet.AsSpan(8),int.MaxValue);
         board.Consume(packet);
         Check(texts.Count==2 && AppleClipboard.Pack(new string('a',4194304))==null);
+        uint sequence=1;
+        string local="existing";
+        bool busy=false,changed=false;
+        int sent=0;
+        var upload=new ClipboardUpload(()=>sequence,()=>{
+            if(busy) throw new System.Runtime.InteropServices.COMException();
+            if(changed) sequence++;
+            return local;
+        });
+        bool CanPaste()=>upload.Flush(board,_=>sent++)==null;
+        Check(CanPaste() && sent==0);
+        sequence++;
+        busy=true;
+        Check(!CanPaste());
+        busy=false;
+        changed=true;
+        Check(!CanPaste());
+        changed=false;
+        local=new string('a',4194304);
+        Check(!CanPaste() && !CanPaste() && sent==0);
+        sequence++;
+        local="new";
+        Check(CanPaste() && CanPaste() && sent==1);
+        sequence++;
+        local="";
+        Check(!CanPaste());
+        upload.AcceptRemote();
+        Check(CanPaste() && sent==1);
+        Console.WriteLine("PASS: clipboard paste gating, retries, rejected copies and recovery");
         Console.WriteLine("PASS: Apple clipboard notifications, fragments, Unicode, stale IDs and malformed data");
     }
 }

@@ -9,7 +9,8 @@ public partial class MainWindow
     static extern uint GetClipboardSequenceNumber();
 
     readonly DispatcherTimer clipboardTimer=new(){Interval=TimeSpan.FromMilliseconds(150)};
-    uint clipboardSequence,requestId;
+    uint requestId;
+    ClipboardUpload? upload;
     Session? sharing;
 
     void ToggleClipboard(object sender,RoutedEventArgs e)
@@ -27,22 +28,22 @@ public partial class MainWindow
     void StartClipboard(Session owner)
     {
         sharing=owner;
-        clipboardSequence=GetClipboardSequenceNumber();
+        upload=new(GetClipboardSequenceNumber,Clipboard.GetText);
         var board=owner.Pasteboard;
         board.Changed=()=>Dispatcher.InvokeAsync(()=>{
-            if(sharing!=owner || clipboardSequence!=GetClipboardSequenceNumber()) return;
+            if(sharing!=owner || upload?.Sequence!=GetClipboardSequenceNumber()) return;
             if(++requestId==0) requestId=1;
             board.Pending=requestId;
             owner.SendClipboard(AppleClipboard.Request(requestId));
         });
         board.Received=(id,text)=>Dispatcher.InvokeAsync(()=>{
-            if(sharing!=owner || board.Pending!=id || clipboardSequence!=GetClipboardSequenceNumber()) return;
+            if(sharing!=owner || board.Pending!=id || upload?.Sequence!=GetClipboardSequenceNumber()) return;
             board.Pending=0;
             try
             {
                 // Preserve local rich formats when the server echoes our text.
                 if(Clipboard.GetText()!=text) Clipboard.SetText(text);
-                clipboardSequence=GetClipboardSequenceNumber();
+                upload.AcceptRemote();
             }
             catch(ExternalException) { ClipboardNotice("Windows clipboard busy. Copy again."); }
         });
@@ -56,27 +57,18 @@ public partial class MainWindow
         ResizeResult.Text=message;
     }
 
-    void SendLocalClipboard()
+    bool SendLocalClipboard(bool paste=false)
     {
-        if(sharing==null || sharing!=session) return;
-        uint sequence=GetClipboardSequenceNumber();
-        if(sequence==clipboardSequence || sequence==0) return;
-        sharing.Pasteboard.Pending=0;
-        try
-        {
-            string text=Clipboard.GetText();
-            if(sequence!=GetClipboardSequenceNumber()) return;
-            clipboardSequence=sequence;
-            if(text.Length==0) return;
-            if(AppleClipboard.Pack(text) is {} packet) sharing.SendClipboard(packet);
-            else ClipboardNotice("Text too large to share. Copy a smaller selection.");
-        }
-        catch(ExternalException) { } // Retry on the next tick.
+        if(sharing==null || sharing!=session || upload==null) return true;
+        var error=upload.Flush(sharing.Pasteboard,sharing.SendClipboard);
+        if(error!=null && paste) ClipboardNotice(error);
+        return error==null;
     }
 
     void StopClipboard()
     {
         clipboardTimer.Stop();
+        upload=null;
         if(sharing==null) return;
         sharing.Pasteboard.Pending=0;
         sharing.Pasteboard.Changed=null;

@@ -165,7 +165,11 @@ public partial class MainWindow : Window
     void KeyboardEvent(KeyEventArgs e,bool down)
     {
         var key=e.Key==Key.System?e.SystemKey:e.Key;
-        if(down && key==Key.V && Keyboard.IsKeyDown(Key.LeftCtrl)) SendLocalClipboard();
+        if(down && key==Key.V && Keyboard.IsKeyDown(Key.LeftCtrl) && !SendLocalClipboard(paste:true))
+        {
+            e.Handled=true;
+            return;
+        }
         int symbol=key switch
         {
             >=Key.A and <=Key.Z => 'a'+(key-Key.A),
