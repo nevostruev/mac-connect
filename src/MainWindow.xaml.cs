@@ -156,7 +156,8 @@ public partial class MainWindow : Window
         {
             if(password!=null) System.Security.Cryptography.CryptographicOperations.ZeroMemory(password);
             if(pending!=null) System.Security.Cryptography.CryptographicOperations.ZeroMemory(pending);
-            EndDisplay();
+            bool returning=framebuffer!=null && hasFrame && CanAnimate;
+            EndDisplay(deferRestore:returning);
             SavePreview();
             current.Dispose();
             session=null;
@@ -164,6 +165,13 @@ public partial class MainWindow : Window
             mask=0;
             Screen.ReleaseMouseCapture();
             Screen.Cursor=null;
+            if(returning)
+            {
+                Connect.IsEnabled=Desktop.IsHitTestVisible=false;
+                await AnimateDesktop(true);
+                Desktop.IsHitTestVisible=true;
+                RestoreLogin();
+            }
             Screen.Source=bitmap=null;
             ReleaseSurface();
             Desktop.Visibility=Visibility.Collapsed;

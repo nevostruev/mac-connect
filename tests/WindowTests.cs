@@ -80,6 +80,12 @@ static class WindowTests
         Drain();
         Check(w.Screen.Source==null && first.Ready==null && owner.PresentSurface!=null,"GPU only");
         var bounds=new Rect(0,0,960,540+w.Toolbar.Height);
+        var card=new Rect(48,115,240,135);
+        var start=MainWindow.EntranceTransform(bounds.Size,card);
+        Check(Rect.Transform(bounds,start)==card,"desktop starts at selected preview");
+        var center=new Point(bounds.Width/2,bounds.Height/2);
+        var manual=MainWindow.EntranceTransform(bounds.Size,Rect.Empty);
+        Check(manual.Transform(center)==center && manual.M11<1 && manual.M11==manual.M22,"centered manual entry");
         w.Desktop.Measure(bounds.Size);
         w.Desktop.Arrange(bounds);
         w.Desktop.UpdateLayout();
@@ -151,16 +157,34 @@ static class WindowTests
         Drain();
         Check(w.Screen.Effect==null,"unchanged layout");
         w.EndDisplay();
+        Check(w.Waiting.Visibility==Visibility.Collapsed && w.PreviewImage.Source==null,"disconnect before first frame");
         Console.WriteLine("PASS: resize badge placement, retained image, blur and confirmation");
 
         using var standard=new StandardSession();
         var ard=new FrameBuffer(4,4);
         w.StartDisplay(standard,ard,new Computer("Test","localhost",5900));
+        Check(w.Waiting.Visibility==Visibility.Visible,"cover blank framebuffer");
         ard.Put(0,0,4,4,new int[16]);
         ard.Updated();
         Drain();
         Check(w.Screen.Source is System.Windows.Media.Imaging.WriteableBitmap && !ard.HasPendingPaint,"ARD paint");
+        Check(w.Waiting.Visibility==Visibility.Collapsed,"reveal first frame");
         Check(w.ClipboardButton.Visibility==Visibility.Collapsed && w.FitButton.Visibility==Visibility.Visible,"ARD tools");
+        w.Desktop.Measure(bounds.Size);
+        w.Desktop.Arrange(bounds);
+        foreach(bool returning in new[]{false,true})
+        {
+            var done=w.AnimateDesktop(returning);
+            Check(w.Lift.Visibility==Visibility.Visible && !done.IsCompleted,"animation started");
+            var pump=new DispatcherFrame();
+            done.GetAwaiter().OnCompleted(()=>w.Dispatcher.InvokeAsync(()=>pump.Continue=false));
+            Dispatcher.PushFrame(pump);
+            Check(w.Desktop.RenderTransform.Value.IsIdentity && w.Desktop.Opacity==1 &&
+                w.Lift.Visibility==Visibility.Collapsed && w.Login.IsHitTestVisible,"animation cleanup");
+            Check((w.Login.Visibility==Visibility.Visible)==returning &&
+                (w.Desktop.Visibility==Visibility.Collapsed)==returning,"transition destination");
+        }
+        Console.WriteLine("PASS: card and manual transitions, first frame, disconnect and animation cleanup");
         w.EndDisplay();
         w.Close();
     }

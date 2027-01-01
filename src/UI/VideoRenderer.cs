@@ -22,7 +22,7 @@ public partial class MainWindow
         finally { image.Unlock(); }
         if(Screen.Source!=image) Screen.Source=image;
         framebuffer.GpuPresented();
-        hasFrame=true;
+        FramePresented();
     }
 
     void ReleaseSurface()

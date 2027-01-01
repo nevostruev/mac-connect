@@ -72,7 +72,8 @@ static class GpuProbe
                         for(int i=0;i<4;i++)
                             hp.PresentSurface!(presenter.Render(src,width,height,width,false));
                         dispatcher.Invoke(()=>{
-                            if(w.Screen.Source is not D3DImage image || image.PixelWidth!=width)
+                            if(w.Screen.Source is not D3DImage image || image.PixelWidth!=width ||
+                               w.Waiting.Visibility!=System.Windows.Visibility.Collapsed)
                                 throw new Exception("GPU frame missing");
                         });
                     }
@@ -174,6 +175,7 @@ static class GpuProbe
         using var session=new HighPerformanceSession(display);
         w.StartDisplay(session,new FrameBuffer(4,4),new Computer("Probe","localhost",5900));
         w.Screen.Source=image;
+        w.FramePresented();
         void Layout(int width,int height)
         {
             var size=new Size(width,height+44);

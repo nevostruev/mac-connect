@@ -198,9 +198,18 @@
      <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#EF5350"/></Trigger></Style.Triggers>
     </Style>
    </Grid.Resources>
+   <Border Name="Lift" Visibility="Collapsed" Background="#101114" IsHitTestVisible="False">
+    <Border.Effect><DropShadowEffect BlurRadius="24" ShadowDepth="5" Opacity=".36"/></Border.Effect>
+   </Border>
    <Grid Name="Viewport" Margin="0,44,0,0" Background="#101114" UseLayoutRounding="True">
     <Image Name="Screen" Stretch="Uniform" Focusable="True" FocusVisualStyle="{x:Null}"
            RenderOptions.BitmapScalingMode="HighQuality"/>
+    <Grid Name="Waiting" Visibility="Collapsed" Background="#14233B" ClipToBounds="True">
+     <Image Name="PreviewImage" Stretch="UniformToFill" Opacity=".72"/>
+     <Border Background="#AC081322" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="10" Padding="18,10">
+      <TextBlock Text="Connecting…" Foreground="White" FontWeight="SemiBold"/>
+     </Border>
+    </Grid>
    </Grid>
    <TextBlock Name="ResizeResult" IsHitTestVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="12" Foreground="White" Background="#CA171A20"/>
    <StackPanel VerticalAlignment="Top" Margin="0,44,0,0" IsHitTestVisible="False">

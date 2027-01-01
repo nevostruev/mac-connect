@@ -266,7 +266,7 @@ public partial class MainWindow
             Screen.Source=bitmap=null;
         }
         else Screen.Source=bitmap=new(frame.Width,frame.Height,96,96,PixelFormats.Bgr32,null);
-        Login.Visibility=Visibility.Collapsed;
+        PrepareEntrance();
         Desktop.Visibility=Visibility.Visible;
         BeginSizing();
         savedWindow=saved;
@@ -304,6 +304,8 @@ public partial class MainWindow
         if(session?.HighPerformance==true) DestinationTitle.Text+="   ·   HEVC";
         Numbers.Text="Measuring…";
         RestoreSessionSize(saved?.Size,adaptive);
+        if(CanAnimate) AnimateDesktop(false);
+        else FinishTransition();
         UpdateSharpening();
         sample.Start();
     }
@@ -323,11 +325,11 @@ public partial class MainWindow
     {
         CompositionTarget.Rendering-=Paint;
         if(bitmap==null || framebuffer==null) return;
-        if(framebuffer.Present(bitmap)) hasFrame=true;
+        if(framebuffer.Present(bitmap)) FramePresented();
         else if(framebuffer.HasPendingPaint) CompositionTarget.Rendering+=Paint;
     }
 
-    internal void EndDisplay()
+    internal void EndDisplay(bool deferRestore=false)
     {
         if(framebuffer==null) return;
         CompositionTarget.Rendering-=Paint;
@@ -345,6 +347,8 @@ public partial class MainWindow
         framebuffer=null;
         resizeDelay.Stop();
         Screen.Effect=null;
-        RestoreLogin();
+        FinishTransition();
+        ClearWaiting();
+        if(!deferRestore) RestoreLogin();
     }
 }
