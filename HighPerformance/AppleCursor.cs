@@ -10,6 +10,57 @@ namespace MacConnect.HP;
 // Keep the inflater alive for senders that sync-flush between images.
 internal sealed class AppleCursor(Action<uint,byte[]?> changed,int targetSize=0) : IDisposable
 {
+    // A valid CUR always contains a header. Reserve an empty image for the
+    // native text pointer. Null remains a request to select a cached cursor.
+    internal static readonly byte[] TextPointer=Array.Empty<byte>();
+
+    internal static bool IsTextPointer(byte[] data,int w,int h,int x,int y)
+    {
+        // Look for a continuous, narrow stem and wider caps at both ends.
+        // Measure the ink rather than the transparent padding or shadow.
+        if(h<10 || w<3) return false;
+        Span<int> left=stackalloc int[h];
+        Span<int> right=stackalloc int[h];
+        left.Fill(w);
+        right.Fill(-1);
+        int top=h,bottom=-1;
+        for(int p=0;p<w*h;p++)
+        {
+            if(data[4*w*h+p]<140) continue;
+            int b=data[4*p],g=data[4*p+1],r=data[4*p+2];
+            if(Math.Max(r,Math.Max(g,b))-Math.Min(r,Math.Min(g,b))>45) return false;
+            if(r+g+b>360) continue;
+            int row=p/w,col=p%w;
+            top=Math.Min(top,row);
+            bottom=row;
+            left[row]=Math.Min(left[row],col);
+            right[row]=col;
+        }
+        int height=bottom-top+1;
+        if(height<10 || Math.Abs(2*y-top-bottom)>height*.3) return false;
+        int middle=(top+bottom)/2;
+        double center=(left[middle]+right[middle])*.5;
+        if(Math.Abs(x-center)>Math.Max(1.5,height*.1)) return false;
+        int cap=height/4,stem=0,upper=0,lower=0;
+        for(int row=top;row<=bottom;row++)
+        {
+            int width=right[row]-left[row]+1;
+            if(width<=0 || width>height*.65) return false;
+            if(row<top+cap || row>bottom-cap)
+            {
+                if(left[row]>=center || right[row]<=center) continue;
+                if(row<top+cap) upper=Math.Max(upper,width);
+                else lower=Math.Max(lower,width);
+            }
+            else
+            {
+                if(Math.Abs(left[row]+right[row]-2*center)>2) return false;
+                stem=Math.Max(stem,width);
+            }
+        }
+        return stem<=Math.Max(2,height*.18) && Math.Min(upper,lower)>=stem+2;
+    }
+
     [DllImport("user32.dll")]
     static extern int GetSystemMetrics(int index);
     internal static int SystemSize=>Math.Clamp(GetSystemMetrics(13),1,256); // SM_CXCURSOR
@@ -84,6 +135,7 @@ internal sealed class AppleCursor(Action<uint,byte[]?> changed,int targetSize=0)
             return null;
         }
 
+        if(IsTextPointer(data,w,h,x,y)) return TextPointer;
         int longest=Math.Max(w,h);
         int axis=targetSize is >0 and <=256 ? ResizeCursor.Direction(data,w,h,x,y) : -1;
         if(axis>=0)
@@ -199,24 +251,33 @@ internal sealed class CursorCache : IDisposable
     public Cursor? Select(uint id,byte[]? image)
     {
         if(image==null) return cache.GetValueOrDefault(id);
-        using var stream=new MemoryStream(image);
         Cursor cursor;
-        try { cursor=new Cursor(stream,scaleWithDpi:false); }
-        catch(Exception ex) when(ex is ArgumentException or IOException or System.ComponentModel.Win32Exception)
-        { return null; }
-        if(cache.Remove(id,out var previous)) previous.Dispose();
+        if(image==AppleCursor.TextPointer) cursor=Cursors.IBeam;
+        else
+        {
+            using var stream=new MemoryStream(image);
+            try { cursor=new Cursor(stream,scaleWithDpi:false); }
+            catch(Exception ex) when(ex is ArgumentException or IOException or System.ComponentModel.Win32Exception)
+            { return null; }
+        }
+        if(cache.Remove(id,out var previous)) Release(previous);
         if(cache.Count>=128)
         {
             var oldest=cache.First();
             cache.Remove(oldest.Key);
-            oldest.Value.Dispose();
+            Release(oldest.Value);
         }
         return cache[id]=cursor;
     }
 
+    static void Release(Cursor cursor)
+    {
+        if(cursor!=Cursors.IBeam) cursor.Dispose();
+    }
+
     public void Dispose()
     {
-        foreach(var cursor in cache.Values) cursor.Dispose();
+        foreach(var cursor in cache.Values) Release(cursor);
         cache.Clear();
     }
 }

@@ -40,6 +40,7 @@ static class CursorTests
                 if(u>=2 && u+1.6*v<=10.5) shape[24*24*4+(y+12)*24+x+12]=255;
             }
             Check(ResizeCursor.Direction(shape,24,24,12,12)==axis);
+            Check(!AppleCursor.IsTextPointer(shape,24,24,12,12));
             Check(ResizeCursor.Direction(shape,24,24,2,2)==-1);
             var rendered=ResizeCursor.Draw(axis,48);
             Check(rendered[48*48*4+24*48+24]==0);
@@ -51,6 +52,11 @@ static class CursorTests
         byte[] beam=new byte[24*24*5];
         for(int y=2;y<=22;y++) beam[24*24*4+y*24+12]=255;
         Check(ResizeCursor.Direction(beam,24,24,12,12)==-1);
+        Check(!AppleCursor.IsTextPointer(beam,24,24,12,12));
+        foreach(int row in new[]{2,22})
+            beam.AsSpan(24*24*4+row*24+9,7).Fill(255);
+        Check(AppleCursor.IsTextPointer(beam,24,24,12,12));
+        Check(!AppleCursor.IsTextPointer(beam,24,24,1,1));
         Console.WriteLine("PASS: compact horizontal, vertical and diagonal resize cursors, off-center and text cursor fallback");
 
         byte[] raw=new byte[32*32*5];
@@ -75,6 +81,19 @@ static class CursorTests
         Check(small[4] is 127 or 128 && small[0]==0 && small[2]==255);
 
         using var cache=new CursorCache();
+        using var textPayload=new MemoryStream();
+        using(var encoder=new ZLibStream(textPayload,CompressionLevel.Optimal,true)) encoder.Write(beam);
+        var textMessage=Message(42,textPayload.ToArray());
+        textMessage[5]=textMessage[7]=12;
+        textMessage[9]=textMessage[11]=24;
+        System.Windows.Input.Cursor? textCursor=null;
+        using var textDecoder=new AppleCursor((id,image)=>textCursor=cache.Select(id,image),48);
+        textDecoder.Update(textMessage);
+        Check(textCursor==System.Windows.Input.Cursors.IBeam);
+        textCursor=null;
+        textDecoder.Update(Message(42,[]));
+        Check(textCursor==System.Windows.Input.Cursors.IBeam);
+        Console.WriteLine("PASS: native I-beam from compressed cursor and cached selection");
         byte[]? scaled=null;
         using var scaledDecoder=new AppleCursor((_,image)=>scaled=image,48);
         scaledDecoder.Update(store);
