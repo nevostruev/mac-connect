@@ -12,7 +12,8 @@ sealed class Session : IDisposable
     internal Action<uint,byte[]?>? CursorChanged {get;set;}
     public bool HighPerformance { get; init; }
     readonly TcpClient socket = new() { NoDelay = true };
-    readonly Channel<byte[]> queue = Channel.CreateBounded<byte[]>(1024);
+    readonly record struct Outbound(byte[] Data,int WheelTicks);
+    readonly Channel<Outbound> queue = Channel.CreateBounded<Outbound>(1024);
     NetworkStream stream = null!;
     int width, height;
 
@@ -176,8 +177,22 @@ sealed class Session : IDisposable
         int buttons=0;
         try
         {
-            await foreach(var message in queue.Reader.ReadAllAsync())
+            await foreach(var (message,ticks) in queue.Reader.ReadAllAsync())
             {
+                // One queue entry per wheel event, even for a fast multi-notch spin.
+                if(ticks>0)
+                {
+                    buttons=message[1]&7;
+                    if(control!=null) MapAppleInput(message);
+                    var release=message.ToArray();
+                    release[1]&=7;
+                    for(int i=0;i<ticks;i++)
+                    {
+                        if(control!=null) { control.Send(message); control.Send(release); }
+                        else { await stream.WriteAsync(message); await stream.WriteAsync(release); }
+                    }
+                    continue;
+                }
                 var outgoing=message;
                 if(message[0]==5)
                 {
@@ -185,9 +200,9 @@ sealed class Session : IDisposable
                     // Only collapse queued motion with unchanged button state.
                     if(message[1]==buttons && buttons<8)
                     {
-                        while(queue.Reader.TryPeek(out var next) && next[0]==5 &&
-                              next[1]==buttons && queue.Reader.TryRead(out var move))
-                            outgoing=move;
+                        while(queue.Reader.TryPeek(out var next) && next.Data[0]==5 &&
+                              next.Data[1]==buttons && queue.Reader.TryRead(out var move))
+                            outgoing=move.Data;
                     }
                     buttons=message[1];
                 }
@@ -218,7 +233,7 @@ sealed class Session : IDisposable
         }
     }
 
-    void Send(byte[] data) { if(!queue.Writer.TryWrite(data)) Dispose(); }
+    void Send(byte[] data,int ticks=0) { if(!queue.Writer.TryWrite(new(data,ticks))) Dispose(); }
     void Request(bool incremental) => Send([3,(byte)(incremental?1:0),0,0,0,0,
         (byte)(width>>8),(byte)width,(byte)(height>>8),(byte)height]);
     public void Pointer(int mask,int x,int y) => Send([5,(byte)mask,(byte)(x>>8),(byte)x,(byte)(y>>8),(byte)y]);
@@ -229,14 +244,11 @@ sealed class Session : IDisposable
         // precision wheels, but don't let it delay a change of direction.
         if(delta==0) return;
         if(Math.Sign(delta)!=Math.Sign(wheelRemainder)) wheelRemainder=0;
-        int units=wheelRemainder+Math.Clamp(delta,-1200,1200)*Math.Clamp(speed,1,5);
+        int units=wheelRemainder+Math.Clamp(delta,-1200,1200)*Math.Clamp(speed,1,20);
         wheelRemainder=units%120;
         int button=units>0 ? 8 : 16;
-        for(int i=0;i<Math.Abs(units/120);i++)
-        {
-            Pointer(mask|button,x,y);
-            Pointer(mask,x,y);
-        }
+        int ticks=Math.Abs(units/120);
+        if(ticks>0) Send([5,(byte)(mask|button),(byte)(x>>8),(byte)x,(byte)(y>>8),(byte)y],ticks);
     }
     public void KeyEvent(int key,bool down) => Send([4,(byte)(down?1:0),0,0,0,0,(byte)(key>>8),(byte)key]);
 }
