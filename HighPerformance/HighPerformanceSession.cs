@@ -5,6 +5,7 @@ using static System.Buffers.Binary.BinaryPrimitives;
 internal sealed class HighPerformanceSession(DynamicDisplay display) : Session
 {
     internal override DynamicDisplay Display=>display;
+    internal readonly RendererChoice Renderer=new();
     internal readonly AppleClipboard Pasteboard=new();
     internal void SendClipboard(byte[] packet)=>Send(packet);
     AppleControl control=null!;
@@ -16,7 +17,7 @@ internal sealed class HighPerformanceSession(DynamicDisplay display) : Session
         var input=WriteLoop();
         try
         {
-            AppleStream.Run(socket,channel,user,password,Display,Pasteboard,packet=>Send(packet),start,
+            AppleStream.Run(socket,channel,user,password,Display,Pasteboard,packet=>Send(packet),Renderer,start,
                 (w,h,frame)=>LayoutChanged?.Invoke(w,h,frame,false,0),
                 (id,image)=>CursorChanged?.Invoke(id,image));
         }
@@ -46,5 +47,4 @@ internal sealed class HighPerformanceSession(DynamicDisplay display) : Session
                 WriteInt32BigEndian(message[4..],key<0xffe9 ? key+2 : key-2);
         }
     }
-
 }

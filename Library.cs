@@ -166,9 +166,8 @@ public partial class MainWindow
 
     void SavePreview()
     {
-        if(hasFrame && previewAccount!=null && bitmap!=null) PreviewCache.Save(previewAccount,bitmap);
+        if(hasFrame && previewAccount!=null && Screen.Source!=null) PreviewCache.Save(previewAccount,Screen.Source);
         hasFrame=false;
         previewAccount=null;
     }
 }
-

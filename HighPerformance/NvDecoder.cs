@@ -63,7 +63,9 @@ internal sealed class NvDecoder : IDisposable
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport(Video)] static extern int cuvidUnmapVideoFrame64(IntPtr decoder,ulong frame);
 
     readonly Callback sequence,decode,display;
-    readonly Action<int,int,int[]> present;
+    readonly Func<int,int,FrameBuffer> prepare;
+    readonly Action<bool> presented;
+    readonly GpuPresenter gpuPresenter;
     IntPtr context,parser,decoder;
     Exception? failure;
     int width,height;
@@ -77,9 +79,11 @@ internal sealed class NvDecoder : IDisposable
         if(result!=0) throw new IOException($"NVIDIA {stage} failed ({result}).");
     }
 
-    public NvDecoder(Action<int,int,int[]> present)
+    public NvDecoder(Func<int,int,FrameBuffer> prepare,Action<bool> presented,RendererChoice renderer)
     {
-        this.present=present;
+        this.prepare=prepare;
+        this.presented=presented;
+        gpuPresenter=new(renderer);
         sequence=(_,p)=>Guard(()=>Configure(p));
         decode=(_,p)=>Guard(()=>{ Check(cuvidDecodePicture(decoder,p),"HEVC decode"); return 1; });
         display=(_,p)=>Guard(()=>{ if(p!=IntPtr.Zero) Show(Marshal.ReadInt32(p)); return 1; });
@@ -121,26 +125,37 @@ internal sealed class NvDecoder : IDisposable
             Right=(short)w,Bottom=(short)h,Output=2,TargetWidth=w,TargetHeight=h,Outputs=2,Surfaces=surfaces };
         Check(cuvidCreateDecoder(out decoder,ref info),"4:4:4 decoder");
         width=w; height=h;
-        pixels=new int[w*h];
+        pixels=[];
+        planes=[];
         return surfaces;
     }
 
     void Show(int index)
     {
+        var frame=prepare(width,height);
         var settings=new Processing{Progressive=1,Unpaired=1};
         Check(cuvidMapVideoFrame64(decoder,index,out ulong gpu,out int pitch,ref settings),"map");
+        bool native=false;
         try
         {
             if(pitch<width || pitch>16384) throw new InvalidDataException("Invalid video pitch.");
-            int size=checked(3*pitch*height);
-            if(planes.Length!=size) planes=new byte[size];
-            var handle=GCHandle.Alloc(planes,GCHandleType.Pinned);
-            try { Check(cuMemcpyDtoH_v2(handle.AddrOfPinnedObject(),gpu,(nuint)size),"download"); }
-            finally { handle.Free(); }
-            ConvertPixels(planes,pixels,width,height,pitch,full);
+            native=gpuPresenter.TryPresent(gpu,width,height,pitch,full);
+            if(!native) Download(gpu,pitch);
         }
         finally { cuvidUnmapVideoFrame64(decoder,gpu); }
-        present(width,height,pixels);
+        if(!native) frame.PublishVideo(pixels);
+        presented(native);
+    }
+
+    void Download(ulong gpu,int pitch)
+    {
+        if(pixels.Length!=width*height) pixels=new int[width*height];
+        int size=checked(3*pitch*height);
+        if(planes.Length!=size) planes=new byte[size];
+        var handle=GCHandle.Alloc(planes,GCHandleType.Pinned);
+        try { Check(cuMemcpyDtoH_v2(handle.AddrOfPinnedObject(),gpu,(nuint)size),"download"); }
+        finally { handle.Free(); }
+        ConvertPixels(planes,pixels,width,height,pitch,full);
     }
 
     internal static void ConvertPixels(byte[] data,int[] pixels,int width,int height,int pitch,bool full)
@@ -175,6 +190,7 @@ internal sealed class NvDecoder : IDisposable
 
     public void Dispose()
     {
+        gpuPresenter.Dispose();
         if(parser!=IntPtr.Zero) cuvidDestroyVideoParser(parser);
         if(decoder!=IntPtr.Zero) cuvidDestroyDecoder(decoder);
         if(context!=IntPtr.Zero) cuCtxDestroy_v2(context);

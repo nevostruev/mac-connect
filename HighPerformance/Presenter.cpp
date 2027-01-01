@@ -1,4 +1,5 @@
-// Test-only, single STA, one adapter. Never loaded by MacConnect.exe.
+// Two shared surfaces. The decoder writes only the one WPF has released.
+#include <new>
 #include <windows.h>
 #include <d3d9.h>
 #include <d3d11.h>
@@ -30,12 +31,12 @@ float4 pixel(float4 position:SV_Position):SV_Target {
 struct Presenter {
     ComPtr<IDirect3D9Ex> api;
     ComPtr<IDirect3DDevice9Ex> legacy;
-    ComPtr<IDirect3DTexture9> texture;
-    ComPtr<IDirect3DSurface9> surface;
+    ComPtr<IDirect3DTexture9> texture[2];
+    ComPtr<IDirect3DSurface9> surface[2];
     ComPtr<ID3D11Device> device;
     ComPtr<ID3D11DeviceContext> context;
-    ComPtr<ID3D11Texture2D> output;
-    ComPtr<ID3D11RenderTargetView> target;
+    ComPtr<ID3D11Texture2D> output[2];
+    ComPtr<ID3D11RenderTargetView> target[2];
     ComPtr<ID3D11Buffer> input,layout;
     ComPtr<ID3D11ShaderResourceView> view;
     ComPtr<ID3D11VertexShader> vs;
@@ -51,14 +52,16 @@ struct Presenter {
         pp.BackBufferWidth=pp.BackBufferHeight=1;
         CHECK(api->CreateDeviceEx(0,D3DDEVTYPE_HAL,pp.hDeviceWindow,
             D3DCREATE_HARDWARE_VERTEXPROCESSING|D3DCREATE_MULTITHREADED|D3DCREATE_FPU_PRESERVE,&pp,nullptr,&legacy));
-        HANDLE shared=nullptr;
-        CHECK(legacy->CreateTexture(width,height,1,D3DUSAGE_RENDERTARGET,D3DFMT_A8R8G8B8,
-            D3DPOOL_DEFAULT,&texture,&shared));
-        CHECK(texture->GetSurfaceLevel(0,&surface));
         CHECK(D3D11CreateDevice(nullptr,D3D_DRIVER_TYPE_HARDWARE,nullptr,D3D11_CREATE_DEVICE_BGRA_SUPPORT,
             nullptr,0,D3D11_SDK_VERSION,&device,nullptr,&context));
-        CHECK(device->OpenSharedResource(shared,IID_PPV_ARGS(&output)));
-        CHECK(device->CreateRenderTargetView(output.Get(),nullptr,&target));
+        for(int i=0;i<2;i++) {
+            HANDLE shared=nullptr;
+            CHECK(legacy->CreateTexture(width,height,1,D3DUSAGE_RENDERTARGET,D3DFMT_A8R8G8B8,
+                D3DPOOL_DEFAULT,&texture[i],&shared));
+            CHECK(texture[i]->GetSurfaceLevel(0,&surface[i]));
+            CHECK(device->OpenSharedResource(shared,IID_PPV_ARGS(&output[i])));
+            CHECK(device->CreateRenderTargetView(output[i].Get(),nullptr,&target[i]));
+        }
         D3D11_BUFFER_DESC desc={pitch*height*3,D3D11_USAGE_DEFAULT,D3D11_BIND_SHADER_RESOURCE,
             0,D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS,0};
         CHECK(device->CreateBuffer(&desc,nullptr,&input));
@@ -83,21 +86,23 @@ struct Presenter {
         context->VSSetShader(vs.Get(),nullptr,0);
         context->PSSetShader(ps.Get(),nullptr,0);
         context->PSSetConstantBuffers(0,1,layout.GetAddressOf());
-        context->OMSetRenderTargets(1,target.GetAddressOf(),nullptr);
         D3D11_QUERY_DESC query={D3D11_QUERY_EVENT,0};
         return device->CreateQuery(&query,&fence);
     }
 };
-API Create(int width,int height,int pitch,int full,Presenter** instance,void** buffer,void** surface) {
-    auto p=new Presenter();
+API Create(int width,int height,int pitch,int full,Presenter** instance,void** buffer) {
+    auto p=new(std::nothrow) Presenter();
+    if(!p) return E_OUTOFMEMORY;
     *instance=p;
     CHECK(p->init(width,height,pitch,full));
     *buffer=p->input.Get();
-    *surface=p->surface.Get();
     return S_OK;
 }
-API Draw(Presenter* p) {
+API Draw(Presenter* p,int index,void** surface) {
+    if(index<0 || index>1) return E_INVALIDARG;
+    *surface=p->surface[index].Get();
     auto c=p->context.Get();
+    c->OMSetRenderTargets(1,p->target[index].GetAddressOf(),nullptr);
     c->PSSetShaderResources(0,1,p->view.GetAddressOf());
     c->Draw(3,0);
     ID3D11ShaderResourceView* empty=nullptr;
@@ -111,23 +116,6 @@ API Draw(Presenter* p) {
         if(GetTickCount64()-start>3000) return HRESULT_FROM_WIN32(WAIT_TIMEOUT);
         SwitchToThread();
     }
-    return result;
-}
-API Verify(Presenter* p,const UINT* expected) {
-    D3DSURFACE_DESC desc={};
-    CHECK(p->surface->GetDesc(&desc));
-    ComPtr<IDirect3DSurface9> copy;
-    CHECK(p->legacy->CreateOffscreenPlainSurface(desc.Width,desc.Height,desc.Format,D3DPOOL_SYSTEMMEM,&copy,nullptr));
-    CHECK(p->legacy->GetRenderTargetData(p->surface.Get(),copy.Get()));
-    D3DLOCKED_RECT rect;
-    CHECK(copy->LockRect(&rect,nullptr,D3DLOCK_READONLY));
-    HRESULT result=S_OK;
-    for(UINT y=0;y<desc.Height;y++) {
-        auto row=(const UINT*)((const BYTE*)rect.pBits+y*rect.Pitch);
-        for(UINT x=0;x<desc.Width;x++)
-            if(row[x]!=(0xff000000u|expected[y*desc.Width+x])) result=E_FAIL;
-    }
-    copy->UnlockRect();
     return result;
 }
 API Destroy(Presenter* p) { delete p; return S_OK; }

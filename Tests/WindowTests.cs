@@ -54,6 +54,16 @@ static class WindowTests
         first.PublishVideo(new int[16]);
         Drain();
         Check(w.ClipboardButton.Visibility==Visibility.Visible && w.FitButton.Visibility==Visibility.Collapsed,"HEVC tools");
+        Check(w.VideoRenderer.Visibility==Visibility.Visible,"renderer selector");
+        w.SelectRenderer(owner,true);
+        Check(w.GpuRenderer.IsChecked && !w.BitmapRenderer.IsChecked && owner.Renderer.UseGpu,"GPU selection");
+        using(var gpu=new GpuPresenter(owner.Renderer))
+            Check(!gpu.TryPresent(0,4,4,5,false),"unsupported pitch must fall back before loading CUDA");
+        Drain();
+        Check(!owner.Renderer.UseGpu && w.BitmapRenderer.IsChecked && !w.GpuRenderer.IsChecked &&
+            w.ResizeResult.Text.Contains("Bitmap"),"bitmap fallback");
+        Console.WriteLine("PASS: live renderer selection and automatic bitmap fallback");
+
         w.ClipboardButton.SetCurrentValue(ToggleButton.IsCheckedProperty,true);
         Check(w.SharedClipboard.IsChecked && w.ClipboardButton.Background==SystemColors.HighlightBrush,"toolbar to menu");
         w.SharedClipboard.IsChecked=false;
@@ -109,7 +119,7 @@ static class WindowTests
 
         using var standard=new StandardSession();
         w.StartDisplay(standard,new FrameBuffer(4,4),new Computer("Test","localhost",5900));
-        Check(w.ClipboardButton.Visibility==Visibility.Collapsed && w.FitButton.Visibility==Visibility.Visible,"ARD tools");
+        Check(w.VideoRenderer.Visibility==Visibility.Collapsed && w.ClipboardButton.Visibility==Visibility.Collapsed && w.FitButton.Visibility==Visibility.Visible,"ARD tools");
         w.EndDisplay();
         w.Close();
     }

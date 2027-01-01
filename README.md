@@ -28,7 +28,15 @@ High Performance automatically resizes one virtual Mac display to match the wind
 
 In High Performance mode the viewer uses the cursor shapes sent by macOS, including resize arrows and text cursors. Windows moves the pointer locally. Shapes are cached for the current session and apply only over the remote desktop. A window edge shows a resize cursor only when the Mac sends one.
 
-Use a trusted LAN. The client uses Apple RFB 3.889 with RSA1, encrypted control records and SRTP video. It does not authenticate the Mac's identity. It needs TCP on the chosen port and UDP on that port and the next one (normally 5900 and 5901) on both endpoints. The Mac display may blank. Audio is unsupported. It assembles complete video pictures, uses NVDEC to decode them, then converts colors on the CPU for WPF. The overlay reports video pictures and bitmap writes, not monitor refreshes.
+Use a trusted LAN. The client uses Apple RFB 3.889 with RSA1, encrypted control records and SRTP video. It does not authenticate the Mac's identity. It needs TCP on the chosen port and UDP on that port and the next one (normally 5900 and 5901) on both endpoints. The Mac display may blank. Audio is unsupported. TCP control messages and UDP video run on separate workers. The video worker assembles complete pictures and uses NVDEC to decode them.
+
+### Video renderer
+
+During a High Performance connection, choose **… → Video renderer**. Both options use NVDEC. **Standard (Bitmap)** is the default and converts colors on the CPU. **GPU Native (Experimental)** keeps the video on the NVIDIA GPU and uses Direct3D for color conversion and WPF presentation. You can switch while connected. The selection applies to the next frame and is remembered for future connections. Standard (ARD) always uses Bitmap.
+
+If GPU presentation fails, Mac Connect shows a notice and uses Bitmap for the session. Hover over Video renderer for the failure detail. Choose Bitmap explicitly to stop retrying GPU Native on future connections. Press Ctrl+Shift+F12 to see which renderer is presenting frames. The GPU timing covers decoding, conversion and handoff to WPF. It excludes monitor scanout.
+
+To include GPU Native when building from source, install Visual Studio 2022 Community with Desktop development with C++ and the Windows SDK, or run the publish command in an x64 Visual Studio developer shell. The project builds the native helper and bundles it inside the EXE. Without those build tools the .NET-only build still supports Bitmap. No additional build tools are needed on the viewing PC.
 
 **Standard (ARD)** supports Macs without the video protocol, computers without compatible NVIDIA hardware and TCP-only connections. Switch manually if High Performance fails. Mac Connect never automatically retries credentials in another mode. ARD type 30 does not verify server identity or encrypt subsequent display and input data. Use a verified SSH tunnel for sensitive Standard sessions. Do not expose sharing ports to the internet. Passwords are saved only when requested.
 

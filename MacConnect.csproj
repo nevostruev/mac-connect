@@ -17,6 +17,19 @@
   <ItemGroup>
     <EmbeddedResource Include="Assets/Sharpen.ps" LogicalName="MacConnect.Sharpen.ps"/>
   </ItemGroup>
+  <PropertyGroup>
+    <GpuTools Condition="'$(GpuTools)'==''">$(ProgramW6432)\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat</GpuTools>
+    <BuildGpu Condition="'$(BuildGpu)'=='' and (Exists('$(GpuTools)') or '$(VCToolsInstallDir)'!='')">true</BuildGpu>
+    <GpuDir>$(MSBuildProjectDirectory)\obj\$(Configuration)\gpu</GpuDir>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(BuildGpu)'=='true'">
+    <Content Include="$(GpuDir)\MacConnect.Gpu.dll" Link="MacConnect.Gpu.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="BuildPresenter" BeforeTargets="PrepareForBuild" Condition="'$(BuildGpu)'=='true'"
+          Inputs="HighPerformance\Presenter.cpp;HighPerformance\BuildPresenter.cmd" Outputs="$(GpuDir)\MacConnect.Gpu.dll">
+    <MakeDir Directories="$(GpuDir)" />
+    <Exec Command="&quot;$(MSBuildProjectDirectory)\HighPerformance\BuildPresenter.cmd&quot; &quot;$(GpuDir)&quot; &quot;$(GpuTools)&quot;" />
+  </Target>
   <Target Name="SetGitVersion" BeforeTargets="GetAssemblyVersion">
     <Exec Command="git rev-parse --is-shallow-repository" ConsoleToMSBuild="true" StandardOutputImportance="low">
       <Output TaskParameter="ConsoleOutput" PropertyName="IsShallowCheckout" />

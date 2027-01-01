@@ -59,7 +59,7 @@ internal static class AppleStream
 
     // Keep CUDA callbacks and video mapping on one worker. The sender uses
     // its own TCP writer, so input need not wait for a new video frame.
-    public static void Run(TcpClient client,AppleControl control,string user,byte[] password,DynamicDisplay display,AppleClipboard pasteboard,Action<byte[]> send,
+    public static void Run(TcpClient client,AppleControl control,string user,byte[] password,DynamicDisplay display,AppleClipboard pasteboard,Action<byte[]> send,RendererChoice renderer,
         Action<int,int,FrameBuffer> start,Action<int,int,FrameBuffer> resize,Action<uint,byte[]?> cursorChanged)
     {
         var socket=client.Client ?? throw new ObjectDisposedException(nameof(client));
@@ -84,19 +84,19 @@ internal static class AppleStream
         {
             bool received=false;
             long started=0;
-            using var decoder=new NvDecoder((w,h,pixels)=>{
-                bool firstPicture=!received;
-                received=true;
+            using var decoder=new NvDecoder((w,h)=>{
                 if(frame==null || frame.Width!=w || frame.Height!=h)
                 {
                     bool initial=frame==null;
                     frame=new FrameBuffer(w,h);
                     if(initial) start(w,h,frame); else resize(w,h,frame);
                 }
-                frame.Decoded("HEVC 444 · NVDEC",Stopwatch.GetTimestamp()-started);
-                frame.PublishVideo(pixels);
-                if(firstPicture) display.Presented(layout);
-            });
+                return frame;
+            },native=>{
+                frame!.Decoded(native ? "HEVC · GPU Native" : "HEVC · Bitmap",Stopwatch.GetTimestamp()-started);
+                if(!received) display.Presented(layout);
+                received=true;
+            },renderer);
             using var offer=new MediaOffer();
             using var receiver=new SecureMedia(offer.VideoIn);
             using var audioReports=new SecureMedia(offer.AudioOut,true);
@@ -112,6 +112,7 @@ internal static class AppleStream
             });
             byte[] buffer=new byte[8192];
             long begin=Environment.TickCount64,feedback=0,lastKeyRequest=begin;
+            bool lastRenderer=renderer.UseGpu;
             uint? source=null;
             var reorder=new PacketOrder(hevc);
             while(true)
@@ -123,9 +124,10 @@ internal static class AppleStream
                     video.Send(videoReports.ProtectReport(Report(offer.VideoId)));
                     feedback=now+400;
                 }
-                if(source.HasValue && hevc.Waiting && now-lastKeyRequest>=350)
+                if(source.HasValue && (lastRenderer!=renderer.UseGpu || (hevc.Waiting && now-lastKeyRequest>=350)))
                 {
                     audio.Send(videoReports.ProtectReport(Report(offer.VideoId,source)));
+                    lastRenderer=renderer.UseGpu;
                     lastKeyRequest=now;
                 }
                 if(!received && now-begin>8000) throw new IOException("No HEVC picture. Check UDP connectivity or select Standard.");

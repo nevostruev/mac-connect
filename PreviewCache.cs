@@ -28,7 +28,7 @@ internal static class PreviewCache
         catch(Exception) { return null; } // Missing or corrupt temporary file.
     }
 
-    internal static void Save(Profile p,BitmapSource frame)
+    internal static void Save(Profile p,ImageSource frame)
     {
         try
         {

@@ -130,6 +130,7 @@ public partial class MainWindow : Window
             Screen.ReleaseMouseCapture();
             Screen.Cursor=null;
             Screen.Source=bitmap=null;
+            ReleaseSurface();
             Desktop.Visibility=Visibility.Collapsed;
             Login.Visibility=Visibility.Visible;
             Connect.Content="Connect";

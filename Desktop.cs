@@ -273,6 +273,7 @@ public partial class MainWindow
         RemoteSize.Header=$"Remote resolution · {frame.Width} × {frame.Height}";
         ResizeResult.Text="";
         bool adaptive=owner.HighPerformance;
+        SetupRenderer(owner);
         if(owner.Display is {} display)
             display.ResizeProgress=(requested,applied)=>Dispatcher.InvokeAsync(()=>{
                 if(session==owner && framebuffer!=null) ShowResolution(requested,applied);
@@ -324,7 +325,8 @@ public partial class MainWindow
         if(bitmap==null || framebuffer==null) return;
         if(framebuffer.Present(bitmap))
         {
-            if(!hasFrame) Screen.Source=bitmap;
+            if(Screen.Source!=bitmap) Screen.Source=bitmap;
+            ReleaseSurface();
             hasFrame=true;
             if(clearBlurOnPaint)
             {
