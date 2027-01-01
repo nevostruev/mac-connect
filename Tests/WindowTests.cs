@@ -44,6 +44,17 @@ static class WindowTests
 
         var w=new MainWindow();
         // No Show(), network connection, preference writes or real clipboard changes.
+        Check(w.VideoMode.IsSelected==AppleStream.Installed && w.StandardMode.IsSelected!=AppleStream.Installed,
+            "startup connection mode");
+        w.SelectDefaultMode(false);
+        Check(w.StandardMode.IsSelected && !w.VideoMode.IsEnabled && w.TrustNotice.Text.Contains("unencrypted"),
+            "Standard without NVIDIA libraries");
+        w.SelectDefaultMode(true);
+        Check(w.VideoMode.IsEnabled && w.VideoMode.IsSelected && w.TrustNotice.Text.Contains("Encrypted video"),
+            "HEVC default");
+        w.ConnectionMode.SelectedItem=w.StandardMode;
+        Check(!w.VideoMode.IsSelected && w.TrustNotice.Text.Contains("unencrypted"),"manual Standard selection");
+        Console.WriteLine("PASS: HEVC default, missing driver fallback and manual mode selection");
         w.SharedClipboard.IsChecked=false;
         var mode=DisplayMode.Fit(1280,720,100);
         var display=new DynamicDisplay(mode);

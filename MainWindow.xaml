@@ -145,8 +145,8 @@
       <TextBlock Name="PasswordLabel" Text="Password" TextWrapping="Wrap"/><PasswordBox Name="Password" Margin="0,5,0,14" Padding="9,7"/>
       <TextBlock Text="Connection mode"/>
       <ComboBox Name="ConnectionMode" Margin="0,5,0,14" HorizontalContentAlignment="Left">
-       <ComboBoxItem Content="Standard (ARD)"/>
        <ComboBoxItem Name="VideoMode" Content="High Performance (HEVC)"/>
+       <ComboBoxItem Name="StandardMode" Content="Standard (ARD)"/>
       </ComboBox>
       <CheckBox Name="Remember" Content="Remember password on this PC" Margin="0,0,0,12"/>
      </StackPanel>

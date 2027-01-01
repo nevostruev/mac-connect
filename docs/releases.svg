@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210" height="36" viewBox="0 0 210 36" role="img" aria-label="Windows x64 releases">
+  <rect width="210" height="36" rx="7" fill="#0067b8"/>
+  <path d="M20 9v12m-5-5 5 5 5-5m-12 6v4h14v-4" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="39" y="23" font-family="Segoe UI,Arial,sans-serif" font-weight="600" font-size="14" fill="white">Windows x64 releases</text>
+</svg>

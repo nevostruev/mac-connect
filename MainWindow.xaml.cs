@@ -20,11 +20,10 @@ public partial class MainWindow : Window
         InitializeComponent();
         clipboard=new(Dispatcher,ShowNotice);
         string standardNotice=TrustNotice.Text;
-        VideoMode.IsEnabled=MacConnect.HP.AppleStream.Installed;
-        ConnectionMode.SelectionChanged+=(_,_)=>TrustNotice.Text=ConnectionMode.SelectedIndex==1
+        ConnectionMode.SelectionChanged+=(_,_)=>TrustNotice.Text=VideoMode.IsSelected
             ? "Encrypted video and input. Mac identity is unverified. Use a trusted network. The Mac display may go blank and windows may move."
             : standardNotice;
-        ConnectionMode.SelectedIndex=VideoMode.IsEnabled ? 1 : 0;
+        SelectDefaultMode(MacConnect.HP.AppleStream.Installed);
         SetupLibrary();
         SetupDesktop();
         Closing += (_,_)=>{ SaveWindowSize(); Paint(null,EventArgs.Empty); SavePreview(); };
@@ -42,6 +41,12 @@ public partial class MainWindow : Window
         };
         Screen.PreviewKeyDown += (_,e)=>KeyboardEvent(e,true);
         Screen.PreviewKeyUp += (_,e)=>KeyboardEvent(e,false);
+    }
+
+    internal void SelectDefaultMode(bool hevcAvailable)
+    {
+        VideoMode.IsEnabled=hevcAvailable;
+        ConnectionMode.SelectedItem=hevcAvailable ? VideoMode : StandardMode;
     }
 
     void Stop()
@@ -65,7 +70,7 @@ public partial class MainWindow : Window
         byte[]? password=typed ? Encoding.UTF8.GetBytes(Password.Password) : null;
         var pending=typed && remember ? password!.ToArray() : null;
         var mac=Destination(port);
-        bool adaptive=ConnectionMode.SelectedIndex==1;
+        bool adaptive=VideoMode.IsSelected;
         var saved=SavedWindow.Load(mac,User.Text.Trim(),adaptive);
         string? saveError=null;
         Library.IsEnabled=Fields.IsEnabled=false;
