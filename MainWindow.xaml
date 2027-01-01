@@ -261,12 +261,6 @@
          <MenuItem Header="1920 × 1080" Tag="1920,1080" Click="ResizeRemote"/>
          <MenuItem Header="2560 × 1440" Tag="2560,1440" Click="ResizeRemote"/>
         </MenuItem>
-        <MenuItem Name="VideoRenderer" Header="Video renderer" Visibility="Collapsed">
-         <MenuItem Name="BitmapRenderer" Header="Standard (Bitmap)" IsCheckable="True" IsChecked="True"
-                   Click="SetRenderer" ToolTip="Convert decoded frames on the CPU and display them as bitmaps."/>
-         <MenuItem Name="GpuRenderer" Header="GPU Native (Experimental)" IsCheckable="True"
-                   Click="SetRenderer" ToolTip="Keep video frames on the NVIDIA GPU. Falls back to Bitmap if unavailable."/>
-        </MenuItem>
         <MenuItem Name="DisplayScale" Header="Display scale" Visibility="Collapsed">
          <MenuItem Header="100%" Tag="100" IsCheckable="True" Click="SetDisplayScale"/>
          <MenuItem Header="125%" Tag="125" IsCheckable="True" Click="SetDisplayScale"/>

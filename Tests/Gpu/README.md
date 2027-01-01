@@ -1,6 +1,6 @@
 # GPU presentation experiment
 
-Bitmap remains the default. This optional test exercises the GPU Native renderer used by High Performance sessions, including the native helper bundled with the Windows release.
+High Performance uses GPU Native for every frame. This optional test exercises the same native library bundled in the Windows release.
 
 ## Reproduce on Windows x64
 
@@ -15,29 +15,10 @@ The experiment uses CUDA device 0 and the default Direct3D adapter. Each run cre
 
 ## Method
 
-Both paths start with the same GPU-resident YUV444 planes with 128 bytes of padding per row. The bitmap path downloads the planes, calls the production CPU color converter, publishes the frame and paints the WPF bitmap. The GPU path copies the planes into a CUDA-registered D3D11 buffer on the same GPU. An integer pixel shader writes an opaque BGRA texture shared with D3D9Ex. The probe waits for GPU completion and marks the WPF D3DImage dirty. Both paths run serially on the same thread for this comparison.
+The test generates synthetic YUV444 planes with 128 bytes of padding per row and uploads them to CUDA. The renderer copies these planes to a CUDA-registered D3D11 buffer. An integer pixel shader writes an opaque BGRA texture shared with D3D9Ex. The renderer alternates between two surfaces so the decoder can draw while WPF holds the previous image.
 
-Each case checks every output pixel of two distinct frames against the CPU converter by rendering the WPF D3DImage offscreen outside the timed section. A separate offscreen test attaches the surface to the desktop, resizes the view and checks edge contrast during and after blur, along with badge visibility and effect isolation.
+Each case renders two different frames offscreen and compares every output pixel with a scalar reference outside the timed section. The resize check measures edge contrast before and after blur and checks the resolution badge. The cross-thread test publishes frames from a CUDA worker to the actual WPF window at two stream sizes.
 
-## Original single-surface prototype measurements
+The timing includes GPU completion and marking the WPF D3DImage dirty. It excludes network, NVDEC decode, visible desktop composition and monitor scanout.
 
-GeForce RTX 3080, driver 616.92, Release x64. Eight warmup pairs, then 100 samples per path. Values in milliseconds from one run. CPU time sums work across process threads, so it may exceed elapsed time.
-
-| Picture | Path | Median | 95th percentile | CPU per frame |
-|---|---|---:|---:|---:|
-| 1080p limited | Bitmap | 5.068 | 12.820 | 33.125 |
-| 1080p limited | GPU | 0.361 | 5.259 | 2.188 |
-| 4K full | Bitmap | 14.914 | 18.937 | 65.312 |
-| 4K full | GPU | 0.589 | 15.530 | 1.719 |
-| 4K limited | Bitmap | 13.949 | 14.643 | 115.469 |
-| 4K limited | GPU | 0.532 | 5.645 | 1.719 |
-
-These are synthetic frame preparation times. They exclude network, NVDEC decode, visible WPF composition, desktop composition and scanout. Timed frames reuse the same input. In three runs the full-range 4K GPU median ranged from 0.480 to 2.597 ms and its 95th percentile ranged from 5.259 to 15.530 ms. A 60 Hz refresh interval is 16.67 ms, leaving little room for other work on slower frames.
-
-## Live experiment
-
-The opt-in renderer alternates between two shared surfaces. The decoder waits for WPF to accept the newly drawn surface before writing the previous one. The cross-thread check switches between GPU and Bitmap at two stream sizes. The tests also cover fallback and the resize overlay.
-
-The current design waits for GPU completion and a dispatcher handoff. Profile long waits on a real connection before making this the default. Test monitor changes, lock and unlock, fullscreen and reconnects. Compare missed frames and input-to-display latency, especially on systems with multiple graphics adapters.
-
-The prototype follows [NVIDIA CUDA and Direct3D 11 interoperability](https://docs.nvidia.com/cuda/cuda-driver-api/group__CUDA__D3D11.html), [Microsoft shared texture guidance](https://learn.microsoft.com/en-us/windows/win32/api/d3d11/nf-d3d11-id3d11device-opensharedresource) and [WPF Direct3D9 performance guidance](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/performance-considerations-for-direct3d9-and-wpf-interoperability).
+The renderer follows [NVIDIA CUDA and Direct3D 11 interoperability](https://docs.nvidia.com/cuda/cuda-driver-api/group__CUDA__D3D11.html), [Microsoft shared texture guidance](https://learn.microsoft.com/en-us/windows/win32/api/d3d11/nf-d3d11-id3d11device-opensharedresource) and [WPF Direct3D9 performance guidance](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/performance-considerations-for-direct3d9-and-wpf-interoperability).

@@ -5,7 +5,7 @@ using static System.Buffers.Binary.BinaryPrimitives;
 internal sealed class HighPerformanceSession(DynamicDisplay display) : Session
 {
     internal override DynamicDisplay Display=>display;
-    internal readonly RendererChoice Renderer=new();
+    internal Action<nint>? PresentSurface {get;set;}
     internal readonly AppleClipboard Pasteboard=new();
     internal void SendClipboard(byte[] packet)=>Send(packet);
     AppleControl control=null!;
@@ -17,7 +17,7 @@ internal sealed class HighPerformanceSession(DynamicDisplay display) : Session
         var input=WriteLoop();
         try
         {
-            AppleStream.Run(socket,channel,user,password,Display,Pasteboard,packet=>Send(packet),Renderer,start,
+            AppleStream.Run(socket,channel,user,password,Display,Pasteboard,packet=>Send(packet),surface=>PresentSurface?.Invoke(surface),start,
                 (w,h,frame)=>LayoutChanged?.Invoke(w,h,frame,false,0),
                 (id,image)=>CursorChanged?.Invoke(id,image));
         }

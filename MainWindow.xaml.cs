@@ -143,10 +143,10 @@ public partial class MainWindow : Window
 
     void Move(MouseEventArgs e)
     {
-        if(bitmap==null || Screen.ActualWidth<=0 || Screen.ActualHeight<=0) return;
+        if(framebuffer==null || Screen.ActualWidth<=0 || Screen.ActualHeight<=0) return;
         var p=e.GetPosition(Screen);
         var layout=session?.Display?.Actual;
-        int width=layout?.Width ?? bitmap.PixelWidth, height=layout?.Height ?? bitmap.PixelHeight;
+        int width=layout?.Width ?? framebuffer.Width, height=layout?.Height ?? framebuffer.Height;
         x=Math.Clamp((int)(p.X*width/Screen.ActualWidth),0,width-1);
         y=Math.Clamp((int)(p.Y*height/Screen.ActualHeight),0,height-1);
         mask=(int)e.LeftButton | ((int)e.MiddleButton<<1) | ((int)e.RightButton<<2);

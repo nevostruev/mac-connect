@@ -51,18 +51,19 @@ static class WindowTests
         var first=new FrameBuffer(4,4);
         w.StartDisplay(owner,first,new Computer("Test","localhost",5900));
         void Drain()=>w.Dispatcher.Invoke(()=>{},DispatcherPriority.Background);
-        first.PublishVideo(new int[16]);
         Drain();
+        Check(w.Screen.Source==null && first.Ready==null && owner.PresentSurface!=null,"GPU only");
         Check(w.ClipboardButton.Visibility==Visibility.Visible && w.FitButton.Visibility==Visibility.Collapsed,"HEVC tools");
-        Check(w.VideoRenderer.Visibility==Visibility.Visible,"renderer selector");
-        w.SelectRenderer(owner,true);
-        Check(w.GpuRenderer.IsChecked && !w.BitmapRenderer.IsChecked && owner.Renderer.UseGpu,"GPU selection");
-        using(var gpu=new GpuPresenter(owner.Renderer))
-            Check(!gpu.TryPresent(0,4,4,5,false),"unsupported pitch must fall back before loading CUDA");
-        Drain();
-        Check(!owner.Renderer.UseGpu && w.BitmapRenderer.IsChecked && !w.GpuRenderer.IsChecked &&
-            w.ResizeResult.Text.Contains("Bitmap"),"bitmap fallback");
-        Console.WriteLine("PASS: live renderer selection and automatic bitmap fallback");
+        using(var gpu=new GpuPresenter())
+        {
+            try
+            {
+                gpu.Render(0,4,4,5,false);
+                throw new Exception("Accepted unsupported GPU pitch");
+            }
+            catch(System.IO.InvalidDataException) { }
+        }
+        Console.WriteLine("PASS: GPU-only HEVC display and row alignment validation");
 
         w.ClipboardButton.SetCurrentValue(ToggleButton.IsCheckedProperty,true);
         Check(w.SharedClipboard.IsChecked && w.ClipboardButton.Background==SystemColors.HighlightBrush,"toolbar to menu");
@@ -83,7 +84,8 @@ static class WindowTests
         Check(board.Changed==null && board.Received==null && sync.PreparePaste(),"unsubscribed");
         Console.WriteLine("PASS: clipboard subscription cleanup and stale notification isolation");
 
-        var original=w.Screen.Source;
+        var original=new System.Windows.Interop.D3DImage();
+        w.Screen.Source=original;
         var target=DisplayMode.Fit(1600,900,100);
         display.ResizeSent(target);
         Drain();
@@ -106,20 +108,24 @@ static class WindowTests
         var next=new FrameBuffer(8,8);
         owner.LayoutChanged!(8,8,next,false,0);
         Check(w.Screen.Source==original,"retained desktop");
-        next.PublishVideo(new int[64]);
         display.Presented(target);
         Drain();
-        Check(w.Screen.Source.Width==8 && w.Screen.Effect==null,"new frame");
+        Check(w.Screen.Effect==null,"confirmed layout");
         display.ResizeSent(mode);
         display.Presented(target);
         Drain();
         Check(w.Screen.Effect==null,"unchanged layout");
         w.EndDisplay();
-        Console.WriteLine("PASS: resize badge placement, retained image, blur and first paint");
+        Console.WriteLine("PASS: resize badge placement, retained image, blur and confirmation");
 
         using var standard=new StandardSession();
-        w.StartDisplay(standard,new FrameBuffer(4,4),new Computer("Test","localhost",5900));
-        Check(w.VideoRenderer.Visibility==Visibility.Collapsed && w.ClipboardButton.Visibility==Visibility.Collapsed && w.FitButton.Visibility==Visibility.Visible,"ARD tools");
+        var ard=new FrameBuffer(4,4);
+        w.StartDisplay(standard,ard,new Computer("Test","localhost",5900));
+        ard.Put(0,0,4,4,new int[16]);
+        ard.Updated();
+        Drain();
+        Check(w.Screen.Source is System.Windows.Media.Imaging.WriteableBitmap && !ard.HasPendingPaint,"ARD paint");
+        Check(w.ClipboardButton.Visibility==Visibility.Collapsed && w.FitButton.Visibility==Visibility.Visible,"ARD tools");
         w.EndDisplay();
         w.Close();
     }

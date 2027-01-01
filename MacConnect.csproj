@@ -19,14 +19,14 @@
   </ItemGroup>
   <PropertyGroup>
     <GpuTools Condition="'$(GpuTools)'==''">$(ProgramW6432)\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat</GpuTools>
-    <BuildGpu Condition="'$(BuildGpu)'=='' and (Exists('$(GpuTools)') or '$(VCToolsInstallDir)'!='')">true</BuildGpu>
     <GpuDir>$(MSBuildProjectDirectory)\obj\$(Configuration)\gpu</GpuDir>
   </PropertyGroup>
-  <ItemGroup Condition="'$(BuildGpu)'=='true'">
+  <ItemGroup>
     <Content Include="$(GpuDir)\MacConnect.Gpu.dll" Link="MacConnect.Gpu.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
-  <Target Name="BuildPresenter" BeforeTargets="PrepareForBuild" Condition="'$(BuildGpu)'=='true'"
+  <Target Name="BuildPresenter" BeforeTargets="PrepareForBuild"
           Inputs="HighPerformance\Presenter.cpp;HighPerformance\BuildPresenter.cmd" Outputs="$(GpuDir)\MacConnect.Gpu.dll">
+    <Error Condition="!Exists('$(GpuTools)') and '$(VCToolsInstallDir)'==''" Text="GPU Native requires the Visual C++ x64 tools and Windows SDK. Build in an x64 developer shell or set GpuTools to vcvars64.bat." />
     <MakeDir Directories="$(GpuDir)" />
     <Exec Command="&quot;$(MSBuildProjectDirectory)\HighPerformance\BuildPresenter.cmd&quot; &quot;$(GpuDir)&quot; &quot;$(GpuTools)&quot;" />
   </Target>

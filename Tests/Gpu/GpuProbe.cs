@@ -16,7 +16,6 @@ static class GpuProbe
     [DllImport(Cuda)] static extern int cuMemAlloc_v2(out ulong pointer,nuint bytes);
     [DllImport(Cuda)] static extern int cuMemFree_v2(ulong pointer);
     [DllImport(Cuda)] static extern int cuMemcpyHtoD_v2(ulong dest,byte[] src,nuint bytes);
-    [DllImport(Cuda)] static extern int cuMemcpyDtoH_v2([Out] byte[] dest,ulong src,nuint bytes);
     static void Check(int status,[System.Runtime.CompilerServices.CallerArgumentExpression("status")] string? call=null)
     {
         if(status!=0) throw new InvalidOperationException($"{call} returned 0x{status:X8}");
@@ -55,7 +54,7 @@ static class GpuProbe
             Check(cuCtxCreate_v2(out var context,4,0));
             try
             {
-                using var presenter=new GpuPresenter(hp.Renderer);
+                using var presenter=new GpuPresenter();
                 var data=new byte[1280*720*3];
                 Array.Fill(data,(byte)128);
                 Check(cuMemAlloc_v2(out var src,(nuint)data.Length));
@@ -70,21 +69,12 @@ static class GpuProbe
                             frame=new FrameBuffer(width,height);
                             hp.LayoutChanged!(width,height,frame,false,0);
                         }
-                        dispatcher.Invoke(()=>w.SelectRenderer(hp,true));
                         for(int i=0;i<4;i++)
-                            if(!presenter.TryPresent(src,width,height,width,false))
-                                throw new Exception("GPU handoff failed");
+                            hp.PresentSurface!(presenter.Render(src,width,height,width,false));
                         dispatcher.Invoke(()=>{
                             if(w.Screen.Source is not D3DImage image || image.PixelWidth!=width)
                                 throw new Exception("GPU frame missing");
-                            w.SelectRenderer(hp,false);
                         });
-                        if(presenter.TryPresent(src,width,height,width,false)) throw new Exception("GPU still selected");
-                        frame.PublishVideo(new int[width*height]);
-                        dispatcher.Invoke(()=>{
-                            if(w.Screen.Source is not WriteableBitmap b || b.PixelWidth!=width)
-                                throw new Exception("Bitmap switch failed");
-                        },System.Windows.Threading.DispatcherPriority.Background);
                     }
                 }
                 finally { cuMemFree_v2(src); }
@@ -96,7 +86,7 @@ static class GpuProbe
         worker.GetAwaiter().GetResult();
         w.EndDisplay();
         w.Close();
-        Console.WriteLine("PASS: cross-thread GPU and Bitmap switching with a new stream size");
+        Console.WriteLine("PASS: cross-thread GPU presentation with a new stream size");
     }
 
     static void Measure(int width,int height,bool full)
@@ -105,15 +95,10 @@ static class GpuProbe
         var bytes=new byte[3*pitch*height];
         new Random(42).NextBytes(bytes);
         nuint length=(nuint)bytes.Length;
-        var pixels=new int[width*height];
-        var frame=new FrameBuffer(width,height);
-        var bitmap=new WriteableBitmap(width,height,96,96,PixelFormats.Bgr32,null);
         var image=new D3DImage();
-        var choice=new RendererChoice{UseGpu=true};
-        using var presenter=new GpuPresenter(choice);
-        string? failure=null;
-        choice.Failed=reason=>failure=reason;
-        choice.Present=surface=>{
+        using var presenter=new GpuPresenter();
+        void Gpu(nint surface)
+        {
             image.Lock();
             try
             {
@@ -121,49 +106,45 @@ static class GpuProbe
                 image.AddDirtyRect(new Int32Rect(0,0,width,height));
             }
             finally { image.Unlock(); }
-        };
+        }
         Check(cuMemAlloc_v2(out var src,length));
         try
         {
             Check(cuMemcpyHtoD_v2(src,bytes,length));
-            Array.Clear(bytes);
-            void Baseline()
-            {
-                Check(cuMemcpyDtoH_v2(bytes,src,length));
-                NvDecoder.ConvertPixels(bytes,pixels,width,height,pitch,full);
-                frame.PublishVideo(pixels);
-                if(!frame.Present(bitmap)) throw new Exception("Bitmap busy");
-            }
-            void Gpu()
-            {
-                if(!presenter.TryPresent(src,width,height,pitch,full)) throw new Exception(failure);
-            }
+            void Render()=>Gpu(presenter.Render(src,width,height,pitch,full));
             void Verify()
             {
                 var target=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
                 var visual=new DrawingVisual();
                 using(var dc=visual.RenderOpen()) dc.DrawImage(image,new Rect(0,0,width,height));
                 target.Render(visual);
-                var actual=new int[pixels.Length];
+                var actual=new int[width*height];
                 target.CopyPixels(actual,width*4,0);
+                // Check the shader against a scalar YUV444 reference without a second image.
+                int plane=pitch*height;
                 for(int i=0;i<actual.Length;i++)
-                    if(actual[i]!=(pixels[i] | unchecked((int)0xff000000)))
-                        throw new Exception($"GPU mismatch pixel {i}: {actual[i]:X8} vs {pixels[i]:X8}");
+                {
+                    int at=i/width*pitch+i%width;
+                    int l=(bytes[at]-(full?0:16))*(full?256:298)+128;
+                    int u=bytes[at+plane]-128,v=bytes[at+2*plane]-128;
+                    int r=Math.Clamp((l+(full?403:459)*v)>>8,0,255);
+                    int g=Math.Clamp((l-(full?48:55)*u-(full?120:136)*v)>>8,0,255);
+                    int b=Math.Clamp((l+(full?475:541)*u)>>8,0,255);
+                    int expected=unchecked((int)0xff000000)|(r<<16)|(g<<8)|b;
+                    if(actual[i]!=expected) throw new Exception($"GPU mismatch pixel {i}: {actual[i]:X8} vs {expected:X8}");
+                }
             }
 
-            Baseline();
-            Gpu();
+            Render();
             Verify();
             // Change all three planes and catch stale shared surfaces.
             new Random(123).NextBytes(bytes);
             Check(cuMemcpyHtoD_v2(src,bytes,length));
-            Baseline();
-            Gpu();
+            Render();
             Verify();
             Console.WriteLine($"PASS: {width}x{height} full={full}, every pixel matched through D3D9Ex");
-            for(int i=0;i<8;i++) { Baseline(); Gpu(); }
-            Sample("Bitmap",Baseline);
-            Sample("D3DImage",Gpu);
+            for(int i=0;i<8;i++) Render();
+            Sample("D3DImage",Render);
             Array.Fill(bytes,(byte)128);
             for(int y=0;y<height;y++)
             {
@@ -171,12 +152,8 @@ static class GpuProbe
                 Array.Fill(bytes,(byte)235,y*pitch+width/2,width/2);
             }
             Check(cuMemcpyHtoD_v2(src,bytes,length));
-            Gpu();
+            Render();
             CheckWindow(image);
-            choice.UseGpu=false;
-            if(presenter.TryPresent(src,width,height,pitch,full)) throw new Exception("Bitmap selection ignored");
-            choice.UseGpu=true;
-            Gpu();
         }
         finally
         {

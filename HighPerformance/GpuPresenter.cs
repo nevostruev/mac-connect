@@ -3,16 +3,8 @@ using System.Runtime.InteropServices;
 
 namespace MacConnect.HP;
 
-// A session keeps the choice across stream renegotiations. Only the decoder
-// worker creates, maps or destroys CUDA resources in its current context.
-internal sealed class RendererChoice
-{
-    internal volatile bool UseGpu;
-    internal Action<nint>? Present;
-    internal Action<string>? Failed;
-}
-
-internal sealed class GpuPresenter(RendererChoice choice) : IDisposable
+// The decoder thread owns CUDA registration and draws into alternating surfaces.
+internal sealed class GpuPresenter : IDisposable
 {
     const string Cuda="nvcuda.dll", Native="MacConnect.Gpu.dll";
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32),DllImport(Cuda)]
@@ -43,46 +35,29 @@ internal sealed class GpuPresenter(RendererChoice choice) : IDisposable
         if(status!=0) throw new InvalidOperationException($"{call} returned 0x{status:X8}");
     }
 
-    internal bool TryPresent(ulong source,int width,int height,int pitch,bool full)
+    // The caller must hand the surface to WPF before drawing another frame.
+    internal nint Render(ulong source,int width,int height,int pitch,bool full)
     {
-        if(!choice.UseGpu || choice.Present is not {} publish)
+        if(pitch%4!=0) throw new InvalidDataException("Unsupported GPU row alignment.");
+        if(presenter==0 || format!=(width,height,pitch,full))
         {
             Dispose();
-            return false;
+            Check(Create(width,height,pitch,full?1:0,out presenter,out var buffer));
+            Check(cuGraphicsD3D11RegisterResource(out handle,buffer,0));
+            format=(width,height,pitch,full);
         }
+        nuint length=checked((nuint)(pitch*height*3));
+        Check(cuGraphicsMapResources(1,ref handle,0));
         try
         {
-            if(pitch%4!=0) throw new InvalidDataException("Unsupported GPU row alignment.");
-            if(presenter==0 || format!=(width,height,pitch,full))
-            {
-                Dispose();
-                Check(Create(width,height,pitch,full?1:0,out presenter,out var buffer));
-                Check(cuGraphicsD3D11RegisterResource(out handle,buffer,0));
-                format=(width,height,pitch,full);
-            }
-            nuint length=checked((nuint)(pitch*height*3));
-            Check(cuGraphicsMapResources(1,ref handle,0));
-            try
-            {
-                Check(cuGraphicsResourceGetMappedPointer_v2(out var dst,out var size,handle));
-                if(size<length) throw new InvalidDataException("Short GPU buffer.");
-                Check(cuMemcpyDtoD_v2(dst,source,length));
-            }
-            finally { Check(cuGraphicsUnmapResources(1,ref handle,0)); }
-            Check(Draw(presenter,next,out var surface));
-            // Synchronous handoff. WPF releases the previous buffer under
-            // D3DImage.Lock before we reuse it on the following frame.
-            publish(surface);
-            next=1-next;
-            return true;
+            Check(cuGraphicsResourceGetMappedPointer_v2(out var dst,out var size,handle));
+            if(size<length) throw new InvalidDataException("Short GPU buffer.");
+            Check(cuMemcpyDtoD_v2(dst,source,length));
         }
-        catch(Exception ex) when(ex is not OutOfMemoryException)
-        {
-            Dispose();
-            choice.UseGpu=false;
-            choice.Failed?.Invoke(ex.Message);
-            return false; // NVDEC still has this frame mapped for bitmap fallback.
-        }
+        finally { Check(cuGraphicsUnmapResources(1,ref handle,0)); }
+        Check(Draw(presenter,next,out var surface));
+        next=1-next;
+        return surface;
     }
 
     public void Dispose()

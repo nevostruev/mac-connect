@@ -119,22 +119,13 @@ static class VideoTests
         order.Push([40,1,15],7,4,true,22);
         Check(!hevc.Waiting && frames.Count==2);
 
-        // Include the first publication so a deferred second full image also fails.
-        var image=new int[1024*512];
         long before=GC.GetAllocatedBytesForCurrentThread();
-        var videoFrame=new FrameBuffer(1024,512);
-        videoFrame.PublishVideo(image);
+        var videoFrame=new FrameBuffer(3840,2160);
+        videoFrame.GpuPresented();
         long bytes=GC.GetAllocatedBytesForCurrentThread()-before;
-        Check(bytes<image.Length*sizeof(int)+65536);
-        Console.WriteLine($"PASS: HEVC frame storage uses one image ({bytes} bytes at 1024 × 512)");
+        Check(bytes<65536 && !videoFrame.HasPendingPaint);
+        Console.WriteLine($"PASS: HEVC avoids CPU frame buffers ({bytes} bytes at 4K)");
 
-        var buffer=new FrameBuffer(2,1);
-        int[] pixels=[1,2];
-        buffer.PublishVideo(pixels);
-        pixels[1]=3;
-        Check(buffer.Pixel(1,0)==2);
-        buffer.PublishVideo(pixels);
-        Check(buffer.Pixel(1,0)==3);
         byte[] pointer=[5,12,0,0,0,0];
         HighPerformanceSession.MapAppleInput(pointer);
         Check(pointer[1]==10);

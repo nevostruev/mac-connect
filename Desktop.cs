@@ -12,7 +12,6 @@ public partial class MainWindow
     FrameBuffer? framebuffer;
     DesktopSharpen? sharpen;
     readonly BlurEffect resizeBlur=new(){Radius=10,RenderingBias=RenderingBias.Performance};
-    bool clearBlurOnPaint;
     bool fullscreen;
     WindowState previous;
     readonly DispatcherTimer hide=new(){Interval=TimeSpan.FromMilliseconds(1100)};
@@ -179,9 +178,8 @@ public partial class MainWindow
 
     void ShowResolution(MacConnect.HP.DisplayMode requested,MacConnect.HP.DisplayMode? applied)
     {
-        // Confirmation can reach the dispatcher ahead of the queued video paint.
-        clearBlurOnPaint=applied!=null && framebuffer?.HasPendingPaint==true;
-        Screen.Effect=applied==null || clearBlurOnPaint ? resizeBlur : null;
+        // The GPU surface is handed to WPF before the stream confirms the resize.
+        Screen.Effect=applied==null ? resizeBlur : null;
         var mode=applied??requested;
         ResolutionStatus.Text=applied==null ? "Resizing Mac display…" :
             applied==requested ? "Mac display resized" : "Mac selected";
@@ -261,19 +259,22 @@ public partial class MainWindow
     internal void StartDisplay(Session owner,FrameBuffer frame,Computer mac,SavedWindow? saved=null)
     {
         session=owner;
-        bitmap=new(frame.Width,frame.Height,96,96,PixelFormats.Bgr32,null);
-        Screen.Source=bitmap;
+        bool adaptive=owner.HighPerformance;
+        if(owner is HighPerformanceSession video)
+        {
+            video.PresentSurface=surface=>Dispatcher.Invoke(()=>PresentSurface(video,surface),DispatcherPriority.Input);
+            Screen.Source=bitmap=null;
+        }
+        else Screen.Source=bitmap=new(frame.Width,frame.Height,96,96,PixelFormats.Bgr32,null);
         Login.Visibility=Visibility.Collapsed;
         Desktop.Visibility=Visibility.Visible;
         BeginSizing();
         savedWindow=saved;
         framebuffer=frame;
-        frame.Ready=QueuePaint;
+        if(!adaptive) frame.Ready=QueuePaint;
         RemoteSize.IsEnabled=false;
         RemoteSize.Header=$"Remote resolution · {frame.Width} × {frame.Height}";
         ResizeResult.Text="";
-        bool adaptive=owner.HighPerformance;
-        SetupRenderer(owner);
         if(owner.Display is {} display)
             display.ResizeProgress=(requested,applied)=>Dispatcher.InvokeAsync(()=>{
                 if(session==owner && framebuffer!=null) ShowResolution(requested,applied);
@@ -292,11 +293,10 @@ public partial class MainWindow
             if(framebuffer==next) return;
             if(framebuffer!=null) framebuffer.Ready=null;
             framebuffer=next;
+            if(adaptive) return; // Keep the old surface until the new frame arrives.
             next.Ready=QueuePaint;
-            bitmap=new(w,h,96,96,PixelFormats.Bgr32,null);
             hasFrame=false;
-            // Keep the previous picture visible until the new bitmap has pixels.
-            if(!adaptive) Screen.Source=bitmap;
+            Screen.Source=bitmap=new(w,h,96,96,PixelFormats.Bgr32,null);
             FitSession();
             UpdateSharpening();
         });
@@ -323,17 +323,7 @@ public partial class MainWindow
     {
         CompositionTarget.Rendering-=Paint;
         if(bitmap==null || framebuffer==null) return;
-        if(framebuffer.Present(bitmap))
-        {
-            if(Screen.Source!=bitmap) Screen.Source=bitmap;
-            ReleaseSurface();
-            hasFrame=true;
-            if(clearBlurOnPaint)
-            {
-                clearBlurOnPaint=false;
-                Screen.Effect=null;
-            }
-        }
+        if(framebuffer.Present(bitmap)) hasFrame=true;
         else if(framebuffer.HasPendingPaint) CompositionTarget.Rendering+=Paint;
     }
 
@@ -354,7 +344,6 @@ public partial class MainWindow
         CompositionTarget.Rendering-=Paint;
         framebuffer=null;
         resizeDelay.Stop();
-        clearBlurOnPaint=false;
         Screen.Effect=null;
         RestoreLogin();
     }

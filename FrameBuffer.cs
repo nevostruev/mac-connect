@@ -6,11 +6,10 @@ internal sealed class FrameBuffer(int width,int height)
 {
     internal int Width=>width;
     internal int Height=>height;
-    // Only RFB needs a persistent working image for partial updates and CopyRect.
-    // The decoder thread owns it. HEVC publishes complete frames directly to ready.
-    int[]? working;
-    int[] WorkingImage=>working??=new int[ready.Length];
-    readonly int[] ready=new int[width*height];
+    // Only Standard RFB needs CPU pixel storage. HEVC shares a GPU surface.
+    int[]? working,published;
+    int[] WorkingImage=>working??=new int[width*height];
+    int[] ReadyImage=>published??=new int[width*height];
     readonly Int32Rect[] pending=new Int32Rect[24];
     int pendingCount;
     readonly object gate=new();
@@ -69,7 +68,7 @@ internal sealed class FrameBuffer(int width,int height)
         Mark(pending,ref pendingCount,x,y,w,h);
     }
 
-    internal int Pixel(int x,int y) { lock(gate) return ready[y*width+x]; }
+    internal int Pixel(int x,int y) { lock(gate) return ReadyImage[y*width+x]; }
 
     internal void Updated()
     {
@@ -81,9 +80,9 @@ internal sealed class FrameBuffer(int width,int height)
             {
                 var r=pending[i];
                 int offset=r.Y*width+r.X;
-                if(r.Width==width) Array.Copy(pixels,offset,ready,offset,width*r.Height);
+                if(r.Width==width) Array.Copy(pixels,offset,ReadyImage,offset,width*r.Height);
                 else for(int row=0;row<r.Height;row++,offset+=width)
-                    Array.Copy(pixels,offset,ready,offset,r.Width);
+                    Array.Copy(pixels,offset,ReadyImage,offset,r.Width);
                 Mark(regions,ref regionCount,r.X,r.Y,r.Width,r.Height);
             }
             pendingCount=0;
@@ -93,25 +92,9 @@ internal sealed class FrameBuffer(int width,int height)
         Ready?.Invoke();
     }
 
-    internal void PublishVideo(ReadOnlySpan<int> picture)
-    {
-        if(picture.Length!=ready.Length) throw new ArgumentException("Incomplete video frame.");
-        lock(gate)
-        {
-            picture.CopyTo(ready);
-            regions[0]=new(0,0,width,height);
-            regionCount=1;
-            readyAt=Stopwatch.GetTimestamp();
-            Interlocked.Increment(ref updates);
-        }
-        Ready?.Invoke();
-    }
-
     internal void GpuPresented()
     {
-        // A bitmap queued before switching renderers must never cover this frame.
         gpu=true;
-        lock(gate) regionCount=0;
         Interlocked.Increment(ref updates);
         frames++;
     }
@@ -131,7 +114,7 @@ internal sealed class FrameBuffer(int width,int height)
                 for(int i=0;i<regionCount;i++)
                 {
                     var r=regions[i];
-                    target.WritePixels(r,ready,width*4,r.X,r.Y);
+                    target.WritePixels(r,ReadyImage,width*4,r.X,r.Y);
                 }
             }
             finally { target.Unlock(); }
