@@ -1,6 +1,6 @@
 # Mac Connect
 
-Windows desktop prototype for macOS Screen Sharing. The small build requires the .NET 10 Desktop Runtime. Build with the .NET 10 SDK using `dotnet publish -c Release`. Run the loopback protocol test with `dotnet run --project Tests`.
+Windows desktop prototype for macOS Screen Sharing. The small build requires the .NET 10 Desktop Runtime. Build with the .NET 10 SDK using `dotnet publish -c Release`. Run the protocol, rendering and hidden WPF window tests with `dotnet run --project Tests`.
 
 Enable Screen Sharing for your Mac account. Enter the Mac hostname, port (usually 5900), short username and password. Left Ctrl sends Command, right Ctrl sends Control and Alt sends Option. Keyboard mapping assumes a US layout.
 

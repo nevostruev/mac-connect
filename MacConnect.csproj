@@ -13,7 +13,7 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <DebugType Condition="'$(Configuration)' == 'Release'">embedded</DebugType>
   </PropertyGroup>
-  <ItemGroup><Compile Remove="Tests/**/*.cs" /></ItemGroup>
+  <ItemGroup><Compile Remove="Tests/**/*.cs" /><InternalsVisibleTo Include="Tests" /></ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Assets/Sharpen.ps" LogicalName="MacConnect.Sharpen.ps"/>
   </ItemGroup>

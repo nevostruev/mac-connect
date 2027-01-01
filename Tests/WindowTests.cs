@@ -1,0 +1,89 @@
+using MacConnect.HP;
+using System.Windows;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media.Effects;
+using System.Windows.Threading;
+
+static class WindowTests
+{
+    internal static void Run()
+    {
+        Exception? failure=null;
+        var thread=new Thread(()=>{
+            try { CheckWindow(); }
+            catch(Exception ex) { failure=ex; }
+            finally { Dispatcher.CurrentDispatcher.InvokeShutdown(); }
+        });
+        thread.IsBackground=true;
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        if(!thread.Join(TimeSpan.FromSeconds(15))) throw new TimeoutException("WPF tests stalled");
+        if(failure!=null) throw new Exception("WPF test failed",failure);
+    }
+
+    static void Check(bool ok,string message)
+    {
+        if(!ok) throw new Exception(message);
+    }
+
+    static void CheckWindow()
+    {
+        var w=new MainWindow();
+        // No Show(), network connection, preference writes or real clipboard changes.
+        w.SharedClipboard.IsChecked=false;
+        var mode=DisplayMode.Fit(1280,720,100);
+        var display=new DynamicDisplay(mode);
+        using var owner=new Session {Display=display};
+        var first=new FrameBuffer(4,4);
+        w.StartDisplay(owner,first,new Computer("Test","localhost",5900));
+        void Drain()=>w.Dispatcher.Invoke(()=>{},DispatcherPriority.Background);
+        first.PublishVideo(new int[16]);
+        Drain();
+        Check(w.ClipboardButton.Visibility==Visibility.Visible && w.FitButton.Visibility==Visibility.Collapsed,"HEVC tools");
+        w.ClipboardButton.SetCurrentValue(ToggleButton.IsCheckedProperty,true);
+        Check(w.SharedClipboard.IsChecked && w.ClipboardButton.Background==SystemColors.HighlightBrush,"toolbar to menu");
+        w.SharedClipboard.IsChecked=false;
+        Check(w.ClipboardButton.IsChecked==false,"menu to toolbar");
+        Console.WriteLine("PASS: clipboard toolbar visibility, highlight and two-way binding");
+
+        var original=w.Screen.Source;
+        var target=DisplayMode.Fit(1600,900,100);
+        display.ResizeSent(target);
+        Drain();
+        Check(w.Screen.Effect is BlurEffect && w.ResolutionBadge.Effect==null,"blur scope");
+        foreach(bool full in new[]{false,true})
+        foreach(bool stats in new[]{false,true})
+        {
+            w.Viewport.Margin=new Thickness(0,full?0:44,0,0);
+            w.Stats.Visibility=stats ? Visibility.Visible : Visibility.Collapsed;
+            var size=new Size(full?1920:720,full?1080:470);
+            w.Desktop.Measure(size);
+            w.Desktop.Arrange(new Rect(size));
+            w.Desktop.UpdateLayout();
+            var badge=w.ResolutionBadge;
+            var top=badge.TranslatePoint(new Point(badge.ActualWidth/2,0),w.Desktop);
+            Check(badge.Visibility==Visibility.Visible && !badge.IsHitTestVisible &&
+                Math.Abs(top.X-size.Width/2)<1 &&
+                Math.Abs(top.Y-w.Toolbar.ActualHeight-12-(stats?w.Stats.ActualHeight+12:0))<1,$"badge placement stats={stats} hit={badge.IsHitTestVisible} {size} {top} {badge.Visibility} {w.Toolbar.ActualHeight} {w.Stats.ActualHeight}");
+        }
+        var next=new FrameBuffer(8,8);
+        owner.LayoutChanged!(8,8,next,false,0);
+        Check(w.Screen.Source==original,"retained desktop");
+        next.PublishVideo(new int[64]);
+        display.Presented(target);
+        Drain();
+        Check(w.Screen.Source.Width==8 && w.Screen.Effect==null,"new frame");
+        display.ResizeSent(mode);
+        display.Presented(target);
+        Drain();
+        Check(w.Screen.Effect==null,"unchanged layout");
+        w.EndDisplay();
+        Console.WriteLine("PASS: resize badge placement, retained image, blur and first paint");
+
+        using var standard=new Session();
+        w.StartDisplay(standard,new FrameBuffer(4,4),new Computer("Test","localhost",5900));
+        Check(w.ClipboardButton.Visibility==Visibility.Collapsed && w.FitButton.Visibility==Visibility.Visible,"ARD tools");
+        w.EndDisplay();
+        w.Close();
+    }
+}

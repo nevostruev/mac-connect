@@ -10,6 +10,7 @@ if(args.FirstOrDefault()=="--single-instance")
     return;
 }
 
+WindowTests.Run();
 CursorTests.Run();
 SharpenTests.Run();
 ClipboardTests.Run();

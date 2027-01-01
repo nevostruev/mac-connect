@@ -102,11 +102,7 @@ public partial class MainWindow : Window
                         finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(pending); }
                     }
                     previewAccount=remember ? account : null;
-                    bitmap=new(w,h,96,96,PixelFormats.Bgr32,null);
-                    Screen.Source=bitmap;
-                    Login.Visibility=Visibility.Collapsed;
-                    Desktop.Visibility=Visibility.Visible;
-                    StartDisplay(frame,mac);
+                    StartDisplay(current,frame,mac);
                     Screen.Focus();
                 })));
             Status.Text="Disconnected";

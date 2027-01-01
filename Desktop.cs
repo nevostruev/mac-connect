@@ -254,15 +254,19 @@ public partial class MainWindow
         }
     }
 
-    void StartDisplay(FrameBuffer frame,Computer mac)
+    internal void StartDisplay(Session owner,FrameBuffer frame,Computer mac)
     {
+        session=owner;
+        bitmap=new(frame.Width,frame.Height,96,96,PixelFormats.Bgr32,null);
+        Screen.Source=bitmap;
+        Login.Visibility=Visibility.Collapsed;
+        Desktop.Visibility=Visibility.Visible;
         BeginSizing();
         framebuffer=frame;
         frame.Ready=QueuePaint;
         RemoteSize.IsEnabled=false;
         RemoteSize.Header=$"Remote resolution · {frame.Width} × {frame.Height}";
         ResizeResult.Text="";
-        var owner=session!;
         bool adaptive=owner.HighPerformance;
         if(owner.Display is {} display)
             display.ResizeProgress=(requested,applied)=>Dispatcher.InvokeAsync(()=>{
@@ -326,7 +330,7 @@ public partial class MainWindow
         else if(framebuffer.HasPendingPaint) CompositionTarget.Rendering+=Paint;
     }
 
-    void EndDisplay()
+    internal void EndDisplay()
     {
         if(framebuffer==null) return;
         CompositionTarget.Rendering-=Paint;
