@@ -200,8 +200,14 @@
    </Grid.Resources>
    <Grid Name="Viewport" Margin="0,44,0,0" Background="#101114" UseLayoutRounding="True">
     <Image Name="Screen" Stretch="Uniform" Focusable="True" RenderOptions.BitmapScalingMode="HighQuality"/>
-    <Border Name="ResolutionBadge" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-            Margin="0,0,0,42" Padding="15,9" CornerRadius="10" Background="#EA171C25" BorderBrush="#38FFFFFF"
+   </Grid>
+   <TextBlock Name="ResizeResult" IsHitTestVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="12" Foreground="White" Background="#CA171A20"/>
+   <StackPanel VerticalAlignment="Top" Margin="0,44,0,0" IsHitTestVisible="False">
+    <Border Name="Stats" Visibility="Collapsed" IsHitTestVisible="False" Background="#D9161B24" CornerRadius="7" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12,12,12,0" Padding="12,8">
+     <TextBlock Name="Numbers" Foreground="White" FontFamily="Consolas" FontSize="13"/>
+    </Border>
+    <Border Name="ResolutionBadge" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top"
+            Margin="0,12,0,0" Padding="15,9" CornerRadius="10" Background="#EA171C25" BorderBrush="#38FFFFFF"
             BorderThickness="1" IsHitTestVisible="False">
      <StackPanel Orientation="Horizontal">
       <Path Width="18" Height="17" Margin="0,0,10,0" VerticalAlignment="Center" Stroke="#94CBFF"
@@ -213,11 +219,7 @@
                  VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
      </StackPanel>
     </Border>
-   </Grid>
-   <TextBlock Name="ResizeResult" IsHitTestVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="12" Foreground="White" Background="#CA171A20"/>
-   <Border Name="Stats" Visibility="Collapsed" IsHitTestVisible="False" Background="#D9161B24" CornerRadius="7" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12,56,12,0" Padding="12,8">
-    <TextBlock Name="Numbers" Foreground="White" FontFamily="Consolas" FontSize="13"/>
-   </Border>
+   </StackPanel>
    <Border Name="Reveal" VerticalAlignment="Top" Height="5" Background="Transparent" Visibility="Collapsed"/>
    <Border Name="Toolbar" Height="44" VerticalAlignment="Top" Background="Transparent" Padding="14,0,6,0">
     <DockPanel>
