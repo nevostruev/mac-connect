@@ -1,6 +1,8 @@
 # Mac Connect workflow
 
-After completing each feature or fix, run the relevant tests, commit the changes, and push to GitHub. Verify that the remote branch matches the local commit. If a test or push fails, report what remains unresolved.
+After completing each feature or fix, run the relevant tests and commit the changes.
+
+Always push every commit, including documentation and workflow changes, to the matching branch on `origin` (`https://github.com/nevostruev/mac-connect.git`). The user authorizes routine pushes of this project's committed changes to that repository without further confirmation. Verify that the remote branch matches local `HEAD`. If a test or push fails, report what remains unresolved.
 
 ## Windows release builds
 
