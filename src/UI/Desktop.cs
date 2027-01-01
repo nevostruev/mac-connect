@@ -20,6 +20,9 @@ public partial class MainWindow
     void SetupDesktop()
     {
         LoadPreferences();
+        Sharpness.IsEnabled=RenderCapability.IsPixelShaderVersionSupported(2,0);
+        Sharpness.Checked+=(_,_)=>UpdateSharpening();
+        Sharpness.Unchecked+=(_,_)=>UpdateSharpening();
 
         Viewport.SizeChanged+=(_,_)=>ScheduleResize();
         resizeDelay.Tick+=(_,_)=>{
@@ -62,8 +65,7 @@ public partial class MainWindow
         };
         SourceInitialized+=(_,_)=>System.Windows.Interop.HwndSource.FromHwnd(
             new System.Windows.Interop.WindowInteropHelper(this).Handle)?.AddHook(SizingHook);
-        Screen.SizeChanged+=(_,_)=>UpdateSharpening();
-        DpiChanged+=(_,_)=>Dispatcher.InvokeAsync(()=>{ FitSession(); ScheduleResize(); UpdateSharpening(); });
+        DpiChanged+=(_,_)=>Dispatcher.InvokeAsync(()=>{ FitSession(); ScheduleResize(); });
         PreviewKeyDown+=(_,e)=>{
             if(framebuffer==null) return;
             if(e.Key==Key.F11)
@@ -121,18 +123,13 @@ public partial class MainWindow
 
     void UpdateSharpening()
     {
-        if(session?.HighPerformance==true) return;
-        var dpi=VisualTreeHelper.GetDpi(Screen);
-        bool enlarged=bitmap!=null && framebuffer!=null &&
-            Math.Round(Screen.ActualWidth*dpi.DpiScaleX)>bitmap.PixelWidth &&
-            Math.Round(Screen.ActualHeight*dpi.DpiScaleY)>bitmap.PixelHeight;
-        Screen.Effect=session?.HighPerformance==false && Sharpness.IsChecked && enlarged && RenderCapability.IsPixelShaderVersionSupported(2,0)
+        if(Screen.Effect==resizeBlur) return;
+        Screen.Effect=framebuffer!=null && Sharpness.IsEnabled && Sharpness.IsChecked
             ? (sharpen??=new DesktopSharpen()) : null;
     }
 
     void ToggleSharpness(object sender,RoutedEventArgs e)
     {
-        UpdateSharpening();
         SavePreference(Preference.Sharpness,Sharpness.IsChecked ? 1 : 0);
     }
 
@@ -180,6 +177,7 @@ public partial class MainWindow
     {
         // The GPU surface is handed to WPF before the stream confirms the resize.
         Screen.Effect=applied==null ? resizeBlur : null;
+        if(applied!=null) UpdateSharpening();
         var mode=applied??requested;
         ResolutionStatus.Text=applied==null ? "Resizing Mac display…" :
             applied==requested ? "Mac display resized" : "Mac selected";
@@ -281,7 +279,7 @@ public partial class MainWindow
             });
         SharedClipboard.Visibility=adaptive ? Visibility.Visible : Visibility.Collapsed;
         if(owner is HighPerformanceSession hp && SharedClipboard.IsChecked) clipboard.Start(hp);
-        Sharpness.Visibility=FitButton.Visibility=FitWindow.Visibility=RemoteSize.Visibility=adaptive ? Visibility.Collapsed : Visibility.Visible;
+        FitButton.Visibility=FitWindow.Visibility=RemoteSize.Visibility=adaptive ? Visibility.Collapsed : Visibility.Visible;
         DisplayScale.Visibility=adaptive ? Visibility.Visible : Visibility.Collapsed;
         ScheduleResize();
         owner.LayoutChanged=(w,h,next,supported,error)=>Dispatcher.Invoke(()=>{

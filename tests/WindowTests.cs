@@ -95,6 +95,12 @@ static class WindowTests
         Check(w.Screen.Focusable && w.Screen.FocusVisualStyle==null,"desktop must accept keyboard focus without drawing an outline");
         Console.WriteLine("PASS: flush toolbar edge and focusable desktop without a focus outline");
         Check(w.ClipboardButton.Visibility==Visibility.Visible && w.FitButton.Visibility==Visibility.Collapsed,"HEVC tools");
+        Check(w.More.ContextMenu.Items.Contains(w.Sharpness) && w.Sharpness.Visibility==Visibility.Visible &&
+            w.Sharpness.IsCheckable,"Sharpen menu in HEVC");
+        w.Sharpness.IsChecked=false;
+        Check(w.Screen.Effect==null,"disable HEVC sharpening");
+        w.Sharpness.IsChecked=true;
+        Check((w.Screen.Effect is DesktopSharpen)==w.Sharpness.IsEnabled,"enable HEVC sharpening");
         using(var gpu=new GpuPresenter())
         {
             try
@@ -131,6 +137,9 @@ static class WindowTests
         display.ResizeSent(target);
         Drain();
         Check(w.Screen.Effect is BlurEffect && w.ResolutionBadge.Effect==null,"blur scope");
+        w.Sharpness.IsChecked=false;
+        w.Sharpness.IsChecked=true;
+        Check(w.Screen.Effect is BlurEffect,"resize feedback takes priority");
         foreach(bool full in new[]{false,true})
         foreach(bool stats in new[]{false,true})
         {
@@ -151,7 +160,8 @@ static class WindowTests
         Check(w.Screen.Source==original,"retained desktop");
         display.Presented(target);
         Drain();
-        Check(w.Screen.Effect==null,"confirmed layout");
+        Check((w.Screen.Effect is DesktopSharpen)==w.Sharpness.IsEnabled,"restore sharpening after resize");
+        w.Sharpness.IsChecked=false;
         display.ResizeSent(mode);
         display.Presented(target);
         Drain();
@@ -170,6 +180,10 @@ static class WindowTests
         Check(w.Screen.Source is System.Windows.Media.Imaging.WriteableBitmap && !ard.HasPendingPaint,"ARD paint");
         Check(w.Waiting.Visibility==Visibility.Collapsed,"reveal first frame");
         Check(w.ClipboardButton.Visibility==Visibility.Collapsed && w.FitButton.Visibility==Visibility.Visible,"ARD tools");
+        Check(w.Sharpness.Visibility==Visibility.Visible && w.Screen.Effect==null,"Sharpen menu in Standard");
+        w.Sharpness.IsChecked=true;
+        Check((w.Screen.Effect is DesktopSharpen)==w.Sharpness.IsEnabled,"enable Standard sharpening");
+        Console.WriteLine("PASS: Sharpen toggle in both modes and resize blur priority");
         w.Desktop.Measure(bounds.Size);
         w.Desktop.Arrange(bounds);
         void WaitForAnimation(Task done)

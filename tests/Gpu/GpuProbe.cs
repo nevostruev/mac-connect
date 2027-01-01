@@ -174,6 +174,7 @@ static class GpuProbe
         var display=new DynamicDisplay(mode);
         using var session=new HighPerformanceSession(display);
         w.StartDisplay(session,new FrameBuffer(4,4),new Computer("Probe","localhost",5900));
+        w.Sharpness.IsChecked=false;
         w.Screen.Source=image;
         w.FramePresented();
         void Layout(int width,int height)
@@ -214,6 +215,10 @@ static class GpuProbe
             throw new Exception("Unexpected offscreen contrast during resize");
         Console.WriteLine("PASS: D3DImage resize, separate badge, rendered blur and restored contrast");
         if(w.Screen.Effect!=null || w.Screen.Source!=image) throw new Exception("D3DImage restore");
+        w.Sharpness.IsChecked=true;
+        if(w.Sharpness.IsEnabled && w.Screen.Effect is not DesktopSharpen)
+            throw new Exception("GPU desktop sharpening");
+        w.Sharpness.IsChecked=false;
         if(image.PixelWidth==1920)
         {
             var from=new Rect(410,260,480,270);
