@@ -8,7 +8,7 @@ Launching Mac Connect again brings the existing window forward in the same Windo
 
 ## Resize feedback
 
-In High Performance mode, a small badge near the bottom of the desktop shows the requested Mac resolution while resizing. When the picture updates, the badge shows the actual logical resolution chosen by macOS and fades away. It does not intercept clicks.
+In High Performance mode, a small badge near the bottom of the desktop shows the requested Mac resolution while resizing. The desktop blurs while the Mac changes resolution and clears as soon as the new picture is displayed. When the picture updates, the badge shows the actual logical resolution chosen by macOS and fades away. It does not intercept clicks.
 
 ## Shared Clipboard
 

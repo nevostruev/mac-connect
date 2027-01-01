@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using Microsoft.Win32;
 
@@ -11,6 +12,8 @@ public partial class MainWindow
 {
     FrameBuffer? framebuffer;
     DesktopSharpen? sharpen;
+    readonly BlurEffect resizeBlur=new(){Radius=10,RenderingBias=RenderingBias.Performance};
+    bool clearBlurOnPaint;
     bool fullscreen;
     WindowState previous;
     readonly DispatcherTimer hide=new(){Interval=TimeSpan.FromMilliseconds(1100)};
@@ -119,6 +122,7 @@ public partial class MainWindow
 
     void UpdateSharpening()
     {
+        if(session?.HighPerformance==true) return;
         var dpi=VisualTreeHelper.GetDpi(Screen);
         bool enlarged=bitmap!=null && framebuffer!=null &&
             Math.Round(Screen.ActualWidth*dpi.DpiScaleX)>bitmap.PixelWidth &&
@@ -170,6 +174,9 @@ public partial class MainWindow
 
     void ShowResolution(MacConnect.HP.DisplayMode requested,MacConnect.HP.DisplayMode? applied)
     {
+        // Confirmation can reach the dispatcher ahead of the queued video paint.
+        clearBlurOnPaint=applied!=null && framebuffer?.HasPendingPaint==true;
+        Screen.Effect=applied==null || clearBlurOnPaint ? resizeBlur : null;
         var mode=applied??requested;
         ResolutionStatus.Text=applied==null ? "Resizing Mac display…" :
             applied==requested ? "Mac display resized" : "Mac selected";
@@ -278,7 +285,8 @@ public partial class MainWindow
             next.Ready=QueuePaint;
             bitmap=new(w,h,96,96,PixelFormats.Bgr32,null);
             hasFrame=false;
-            Screen.Source=bitmap;
+            // Keep the previous picture visible until the new bitmap has pixels.
+            if(!adaptive) Screen.Source=bitmap;
             FitSession();
             UpdateSharpening();
         });
@@ -305,7 +313,16 @@ public partial class MainWindow
     {
         CompositionTarget.Rendering-=Paint;
         if(bitmap==null || framebuffer==null) return;
-        if(framebuffer.Present(bitmap)) hasFrame=true;
+        if(framebuffer.Present(bitmap))
+        {
+            if(!hasFrame) Screen.Source=bitmap;
+            hasFrame=true;
+            if(clearBlurOnPaint)
+            {
+                clearBlurOnPaint=false;
+                Screen.Effect=null;
+            }
+        }
         else if(framebuffer.HasPendingPaint) CompositionTarget.Rendering+=Paint;
     }
 
@@ -324,6 +341,7 @@ public partial class MainWindow
         CompositionTarget.Rendering-=Paint;
         framebuffer=null;
         resizeDelay.Stop();
+        clearBlurOnPaint=false;
         Screen.Effect=null;
         RestoreLogin();
     }
