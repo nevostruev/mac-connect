@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Numerics;
+using System.Windows.Input;
 
 if(args.FirstOrDefault()=="--gpu")
 {
@@ -129,6 +130,39 @@ for(int tick=0;tick<150;tick++)
     Check(Read(12).SequenceEqual(new byte[]{5,8,0,1,0,0,5,0,0,1,0,0}));
 Check(Read(8)[0]==4);
 Console.WriteLine("PASS: 5x through 100x wheel batches preserve partial batches, clicks and key ordering");
+var heldKeys=new HashSet<int>();
+void SideClick(MouseButton button)
+{
+    Check(MainWindow.HandleNavigation(button,true,heldKeys,client.KeyEvent));
+    Check(MainWindow.HandleNavigation(button,false,heldKeys,client.KeyEvent));
+}
+void ExpectKey(int symbol,bool down)
+{
+    var packet=Read(8);
+    Check(packet.SequenceEqual(new byte[]{4,(byte)(down?1:0),0,0,0,0,(byte)(symbol>>8),(byte)symbol}));
+    HighPerformanceSession.MapAppleInput(packet);
+    Check(System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(packet.AsSpan(4))==
+        (symbol==0xffe7 ? 0xffe9 : symbol));
+}
+foreach(var button in new[]{MouseButton.Left,MouseButton.Middle,MouseButton.Right})
+    Check(!MainWindow.HandleNavigation(button,true,heldKeys,client.KeyEvent));
+foreach(var (button,bracket) in new[]{(MouseButton.XButton1,'['),(MouseButton.XButton2,']')})
+{
+    SideClick(button);
+    ExpectKey(0xffe7,true);
+    ExpectKey(bracket,true);
+    ExpectKey(bracket,false);
+    ExpectKey(0xffe7,false);
+}
+heldKeys.Add(0xffe7);
+SideClick(MouseButton.XButton1);
+heldKeys.Add(']');
+SideClick(MouseButton.XButton2);
+client.KeyEvent(98,false);
+ExpectKey('[',true);
+ExpectKey('[',false);
+ExpectKey(98,false);
+Console.WriteLine("PASS: side buttons navigate once, preserve held keys and map Command in both modes");
 s.Write([0,0,0,1,0,2,0,0,0,1,0,1,0,0,0,0]);
 try { await run.WaitAsync(TimeSpan.FromSeconds(5)); throw new Exception("Accepted invalid rectangle"); }
 catch(InvalidDataException) { Console.WriteLine("PASS: ARD, raw frame, input, bounds rejection"); }

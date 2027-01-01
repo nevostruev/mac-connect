@@ -38,7 +38,9 @@ Toggle **Fit window to Mac** in the toolbar or the **…** menu to fit the remot
 
 Manual remote resolution changes require a server advertising one screen through ExtendedDesktopSize. The server may decline a request.
 
-### Mouse wheel
+### Mouse buttons and scrolling
+
+With the pointer over the remote desktop, the Back and Forward side buttons send Command + [ and Command + ] to the active Mac app. Both connection modes support apps that use these shortcuts.
 
 Under **… → Scroll speed**, choose Slow (5×), Normal (15×), Medium (30×), Fast (50×) or Turbo (100×). Both connection modes remember the same selection. Medium is the default and replaces any saved speed that is no longer available.
 

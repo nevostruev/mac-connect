@@ -188,6 +188,13 @@ static class WindowTests
         Drain();
         Check(w.Screen.Source is System.Windows.Media.Imaging.WriteableBitmap && !ard.HasPendingPaint,"ARD paint");
         Check(w.Waiting.Visibility==Visibility.Collapsed,"reveal first frame");
+        foreach(var routed in new[]{System.Windows.Input.Mouse.PreviewMouseDownEvent,System.Windows.Input.Mouse.PreviewMouseUpEvent})
+        {
+            var side=new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0,
+                System.Windows.Input.MouseButton.XButton1) { RoutedEvent=routed };
+            w.Screen.RaiseEvent(side);
+            Check(side.Handled && !w.Screen.IsMouseCaptured,"consume side buttons before pointer capture");
+        }
         Check(w.ClipboardButton.Visibility==Visibility.Collapsed && w.FitButton.Visibility==Visibility.Visible,"ARD tools");
         Check(w.Sharpness.Visibility==Visibility.Visible && w.Screen.Effect==null,"Sharpen menu in Standard");
         w.Sharpness.IsChecked=true;

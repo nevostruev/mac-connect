@@ -32,6 +32,8 @@ public partial class MainWindow : Window
         Disconnect.Click += (_,_)=>Stop();
         Deactivated += (_,_)=>Release();
         Screen.MouseMove += (_,e)=>Move(e);
+        Screen.PreviewMouseDown += NavigationButton;
+        Screen.PreviewMouseUp += NavigationButton;
         Screen.MouseDown += (_,e)=>{ Screen.CaptureMouse(); Move(e); };
         Screen.MouseUp += (_,e)=>{ Move(e); if(mask==0) Screen.ReleaseMouseCapture(); };
         Screen.MouseWheel += (_,e)=>{
@@ -182,6 +184,29 @@ public partial class MainWindow : Window
             if(saveError!=null) Status.Text=saveError; Connect.IsDefault=true;
             Password.Focus();
         }
+    }
+
+    void NavigationButton(object sender,MouseButtonEventArgs e)
+    {
+        if(session==null || framebuffer==null) return;
+        // A drag can deliver buttons to the captured screen even outside its bounds.
+        if(Screen.IsMouseCaptured && !new Rect(Screen.RenderSize).Contains(e.GetPosition(Screen))) return;
+        e.Handled=HandleNavigation(e.ChangedButton,e.RoutedEvent==Mouse.PreviewMouseDownEvent,held,session.KeyEvent);
+    }
+
+    internal static bool HandleNavigation(MouseButton button,bool down,IReadOnlySet<int> held,Action<int,bool> send)
+    {
+        if(button is not (MouseButton.XButton1 or MouseButton.XButton2)) return false;
+        // Consume both edges, but send one complete shortcut on press.
+        const int command=0xffe7;
+        int bracket=button==MouseButton.XButton1 ? '[' : ']';
+        if(!down || held.Contains(bracket)) return true;
+        bool pressCommand=!held.Contains(command);
+        if(pressCommand) send(command,true);
+        send(bracket,true);
+        send(bracket,false);
+        if(pressCommand) send(command,false);
+        return true;
     }
 
     void Move(MouseEventArgs e)
