@@ -244,7 +244,7 @@ sealed class Session : IDisposable
         // precision wheels, but don't let it delay a change of direction.
         if(delta==0) return;
         if(Math.Sign(delta)!=Math.Sign(wheelRemainder)) wheelRemainder=0;
-        int units=wheelRemainder+Math.Clamp(delta,-1200,1200)*Math.Clamp(speed,1,20);
+        int units=wheelRemainder+Math.Clamp(delta,-1200,1200)*Math.Clamp(speed,1,30);
         wheelRemainder=units%120;
         int button=units>0 ? 8 : 16;
         int ticks=Math.Abs(units/120);

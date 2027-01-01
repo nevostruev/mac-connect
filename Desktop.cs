@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Microsoft.Win32;
 
 public partial class MainWindow
 {
@@ -15,6 +16,7 @@ public partial class MainWindow
 
     void SetupDesktop()
     {
+        LoadWheelSpeed();
         foreach(var button in new[]{Keys,More})
         {
             button.Click+=(_,_)=>{
@@ -113,11 +115,44 @@ public partial class MainWindow
         session?.Resize(int.Parse(size[0]),int.Parse(size[1]));
     }
 
+    const string Preferences=@"HKEY_CURRENT_USER\Software\MacConnect";
+    const string SpeedKey="ScrollSpeed";
     int wheelSpeed=3;
+
+    static bool PreferenceError(Exception ex) =>
+        ex is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException;
+
+    void LoadWheelSpeed()
+    {
+        try
+        {
+            if(Registry.GetValue(Preferences,SpeedKey,null) is int saved &&
+               WheelSpeed.Items.Cast<MenuItem>().Any(item=>(string)item.Tag==saved.ToString()))
+                wheelSpeed=saved;
+        }
+        catch(Exception ex) when(PreferenceError(ex)) { /* Keep the default on restricted PCs. */ }
+        UpdateWheelMenu();
+    }
+
+    void UpdateWheelMenu()
+    {
+        foreach(MenuItem item in WheelSpeed.Items)
+        {
+            item.IsCheckable=true;
+            item.IsChecked=(string)item.Tag==wheelSpeed.ToString();
+        }
+    }
+
     void SetWheelSpeed(object sender,RoutedEventArgs e)
     {
         wheelSpeed=int.Parse((string)((MenuItem)sender).Tag);
-        foreach(MenuItem item in WheelSpeed.Items) item.IsChecked=item==sender;
+        UpdateWheelMenu();
+        try { Registry.SetValue(Preferences,SpeedKey,wheelSpeed,RegistryValueKind.DWord); }
+        catch(Exception ex) when(PreferenceError(ex))
+        {
+            noticeAge=0;
+            ResizeResult.Text="Couldn’t save scroll speed. It will apply until you close Mac Connect.";
+        }
     }
 
     void Quality(object sender,RoutedEventArgs e)

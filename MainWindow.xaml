@@ -239,12 +239,21 @@
          <MenuItem Header="10×" Tag="10" Click="SetWheelSpeed"/>
          <MenuItem Header="15×" Tag="15" Click="SetWheelSpeed"/>
          <MenuItem Header="20×" Tag="20" Click="SetWheelSpeed"/>
+         <MenuItem Header="30×" Tag="30" Click="SetWheelSpeed"/>
         </MenuItem>
         <Separator/>
         <MenuItem Name="ShowStats" Header="Performance" InputGestureText="Ctrl+Shift+F12" Click="ToggleStats"/>
        </ContextMenu></Button.ContextMenu>
       </Button>
-      <Button Name="Disconnect" Style="{StaticResource ExitTool}" Width="104" ContentTemplate="{x:Null}" FontSize="13" Content="Disconnect" ToolTip="Disconnect" AutomationProperties.Name="Disconnect"/>
+      <Button Name="Disconnect" Style="{StaticResource ExitTool}" Width="116" ContentTemplate="{x:Null}" FontSize="13" ToolTip="Disconnect" AutomationProperties.Name="Disconnect">
+       <StackPanel Orientation="Horizontal">
+        <Path Width="16" Height="16" Margin="0,0,7,0" VerticalAlignment="Center"
+              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+              StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+              Data="M7,1.5 H3 Q1.5,1.5 1.5,3 V13 Q1.5,14.5 3,14.5 H7 M6,8 H14.5 M11,4.5 L14.5,8 11,11.5"/>
+        <TextBlock Text="Disconnect" VerticalAlignment="Center"/>
+       </StackPanel>
+      </Button>
      </StackPanel>
      <Ellipse Width="9" Height="9" Fill="#24BF78" Margin="0,0,10,0" DockPanel.Dock="Left"/>
      <TextBlock Name="DestinationTitle" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
