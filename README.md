@@ -1,5 +1,7 @@
 # Mac Connect
 
+[![Windows build](https://github.com/nevostruev/mac-connect/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/nevostruev/mac-connect/actions/workflows/windows.yml)
+
 Control your Mac from Windows using the Screen Sharing service built into macOS. Find nearby Macs, reconnect with a double-click, and resize the Mac desktop by dragging the edge of the viewer.
 
 [![Windows x64 releases](docs/releases.svg)](https://github.com/nevostruev/mac-connect/releases)
