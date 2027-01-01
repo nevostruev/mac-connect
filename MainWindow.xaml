@@ -188,7 +188,7 @@
     </Style>
    </Grid.Resources>
    <Grid Name="Viewport" Margin="0,44,0,0" Background="#101114" UseLayoutRounding="True">
-    <Image Name="Screen" Stretch="Uniform" Focusable="True"/>
+    <Image Name="Screen" Stretch="Uniform" Focusable="True" RenderOptions.BitmapScalingMode="HighQuality"/>
    </Grid>
    <TextBlock Name="ResizeResult" IsHitTestVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="12" Foreground="White" Background="#CA171A20"/>
    <Border Name="Stats" Visibility="Collapsed" IsHitTestVisible="False" Background="#D9161B24" CornerRadius="7" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12,56,12,0" Padding="12,8">
@@ -224,11 +224,6 @@
          <MenuItem Header="1440 × 900" Tag="1440,900" Click="ResizeRemote"/>
          <MenuItem Header="1920 × 1080" Tag="1920,1080" Click="ResizeRemote"/>
          <MenuItem Header="2560 × 1440" Tag="2560,1440" Click="ResizeRemote"/>
-        </MenuItem>
-        <MenuItem Header="Scaling quality">
-         <MenuItem Name="Fast" Header="Fast" Click="Quality"/>
-         <MenuItem Name="Balanced" Header="Balanced" IsChecked="True" Click="Quality"/>
-         <MenuItem Name="Sharp" Header="High quality" Click="Quality"/>
         </MenuItem>
         <MenuItem Name="WheelSpeed" Header="Scroll speed">
          <MenuItem Header="1×" Tag="1" Click="SetWheelSpeed"/>

@@ -155,13 +155,6 @@ public partial class MainWindow
         }
     }
 
-    void Quality(object sender,RoutedEventArgs e)
-    {
-        foreach(var item in new[]{Fast,Balanced,Sharp}) item.IsChecked=item==sender;
-        RenderOptions.SetBitmapScalingMode(Screen,Fast.IsChecked ? BitmapScalingMode.NearestNeighbor :
-            Sharp.IsChecked ? BitmapScalingMode.HighQuality : BitmapScalingMode.Linear);
-    }
-
     void StartDisplay(FrameBuffer frame,Computer mac)
     {
         BeginSizing();
