@@ -12,6 +12,12 @@ Type a new password to replace a remembered password after a successful connecti
 
 Launching Mac Connect again brings the existing window forward without ending the active session. The interface follows the Windows light or dark theme.
 
+## Connection warnings
+
+**High Performance** asks you to confirm the Mac’s fingerprint before your first login. Check it against a trusted record. Saving the password also saves the fingerprint after a successful connection. A changed fingerprint blocks login. See [trust on first use](../SECURITY.md#high-performance-trust-on-first-use).
+
+**Standard (ARD)** warns before connecting, including from a saved card or when the NVIDIA libraries are missing. Choose **Cancel** to stop. To skip this prompt for all Standard connections on this Windows account, check **Don’t show this warning again** and click **Connect**. To restore it, remove the `SkipArdWarning` value under `HKEY_CURRENT_USER\Software\MacConnect`. This preference never suppresses HEVC trust checks.
+
 ## Display and input
 
 Press **F11** for fullscreen. Move the pointer to the top edge to reveal the toolbar. The Keyboard menu shows mappings. In High Performance mode Windows moves the pointer locally and the Mac supplies cursor shapes, including text and resize cursors.

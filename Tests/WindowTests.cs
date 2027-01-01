@@ -55,6 +55,21 @@ static class WindowTests
         w.ConnectionMode.SelectedItem=w.StandardMode;
         Check(!w.VideoMode.IsSelected && w.TrustNotice.Text.Contains("unencrypted"),"manual Standard selection");
         Console.WriteLine("PASS: HEVC default, missing driver fallback and manual mode selection");
+        var warning=new TrustWindow(mac);
+        Check(warning.SkipWarning.Visibility==Visibility.Visible && warning.SkipWarning.IsChecked==false &&
+            warning.Cancel.IsDefault && warning.Cancel.IsCancel && warning.CurrentKey.Visibility==Visibility.Collapsed,
+            "ARD warning defaults to cancel");
+        warning.Close();
+        var firstUse=new TrustWindow(mac,TrustTests.Pin,false);
+        Check(firstUse.SkipWarning.Visibility==Visibility.Collapsed && firstUse.Cancel.IsDefault &&
+            firstUse.Trust.Visibility==Visibility.Visible && firstUse.NewKey.Text=="SHA256:"+TrustTests.Pin,
+            "HEVC first use");
+        firstUse.Close();
+        var changed=new TrustWindow(mac,TrustTests.Pin,true,"previous");
+        Check(changed.Trust.Visibility==Visibility.Collapsed && changed.Previous.Visibility==Visibility.Visible &&
+            changed.SkipWarning.Visibility==Visibility.Collapsed,"changed key cannot be accepted or suppressed");
+        changed.Close();
+        Console.WriteLine("PASS: ARD warning, first-use confirmation and blocking identity dialog");
         w.SharedClipboard.IsChecked=false;
         var mode=DisplayMode.Fit(1280,720,100);
         var display=new DynamicDisplay(mode);

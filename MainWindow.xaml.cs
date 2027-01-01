@@ -21,7 +21,7 @@ public partial class MainWindow : Window
         clipboard=new(Dispatcher,ShowNotice);
         string standardNotice=TrustNotice.Text;
         ConnectionMode.SelectionChanged+=(_,_)=>TrustNotice.Text=VideoMode.IsSelected
-            ? "Encrypted video and input. Mac identity is unverified. Use a trusted network. The Mac display may go blank and windows may move."
+            ? "Encrypted video and input. Verify the fingerprint on first use. The Mac display may go blank and windows may move."
             : standardNotice;
         SelectDefaultMode(MacConnect.HP.AppleStream.Installed);
         SetupLibrary();
@@ -67,14 +67,25 @@ public partial class MainWindow : Window
         bool remember=Remember.IsChecked==true;
         if(!typed && (account==null || !remember))
         { Status.Text="Enter a password."; Password.Focus(); return; }
-        byte[]? password=typed ? Encoding.UTF8.GetBytes(Password.Password) : null;
-        var pending=typed && remember ? password!.ToArray() : null;
         var mac=Destination(port);
         bool adaptive=VideoMode.IsSelected;
+        if(!adaptive && Preferences.Read(Preference.SkipArdWarning)!=1)
+        {
+            var warning=new TrustWindow(mac){Owner=this};
+            if(warning.ShowDialog()!=true) return;
+            if(warning.SkipWarning.IsChecked==true && !Preferences.Save(Preference.SkipArdWarning,1))
+                MessageBox.Show(this,"Couldn’t save the preference. This warning will appear again.","Mac Connect");
+        }
+        byte[]? password=typed ? Encoding.UTF8.GetBytes(Password.Password) : null;
+        var pending=typed && remember ? password!.ToArray() : null;
         var saved=SavedWindow.Load(mac,User.Text.Trim(),adaptive);
         string? saveError=null;
         Library.IsEnabled=Fields.IsEnabled=false;
-        Session current=session=adaptive ? new HighPerformanceSession(new(ViewportMode(saved.Size))) : new StandardSession();
+        Session current=session=adaptive ? new HighPerformanceSession(new(ViewportMode(saved.Size))) {
+            SavedFingerprint=account?.Fingerprint,
+            ConfirmFirstUse=pin=>Dispatcher.Invoke(()=>session!=null && IsVisible &&
+                new TrustWindow(mac,pin,remember){Owner=this}.ShowDialog()==true)
+        } : new StandardSession();
         using var cursors=new MacConnect.HP.CursorCache();
         current.CursorChanged=(id,image)=>Dispatcher.InvokeAsync(()=>{
             if(current==session) Screen.Cursor=cursors.Select(id,image);
@@ -99,15 +110,27 @@ public partial class MainWindow : Window
             await Task.Run(()=>current.Run(host,port,user,password,
                 (w,h,frame)=>Dispatcher.Invoke(()=>{
                     if(current!=session) return;
-                    if(pending!=null)
+                    string? pin=(current as HighPerformanceSession)?.AcceptedFingerprint;
+                    if(remember)
                     {
                         try
                         {
-                            account??=Vault.Create(mac,user);
-                            Vault.Save(account,pending);
+                            if(pending!=null)
+                            {
+                                account??=Vault.Create(mac,user);
+                                if(pin!=null) account=account with {Fingerprint=pin};
+                                Vault.Save(account,pending);
+                            }
+                            else if(account is {Fingerprint:null} && pin!=null)
+                                account=Vault.Pin(account,pin);
                         }
-                        catch(Exception ex) { account=null; saveError="Could not remember account. "+ex.Message; }
-                        finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(pending); }
+                        catch(Exception ex)
+                        {
+                            account=null;
+                            saveError="Could not save account or fingerprint. "+ex.Message;
+                            MessageBox.Show(this,saveError,"Mac Connect",MessageBoxButton.OK,MessageBoxImage.Warning);
+                        }
+                        finally { if(pending!=null) System.Security.Cryptography.CryptographicOperations.ZeroMemory(pending); }
                     }
                     previewAccount=remember ? account : null;
                     StartDisplay(current,frame,mac,saved);
@@ -115,6 +138,13 @@ public partial class MainWindow : Window
                 })));
             Status.Text="Disconnected";
         }
+        catch(MacConnect.HP.HostKeyChanged ex)
+        {
+            Status.Text=ex.Message;
+            if(current==session && IsVisible)
+                new TrustWindow(mac,ex.Received,remember,ex.Expected){Owner=this}.ShowDialog();
+        }
+        catch(OperationCanceledException ex) { Status.Text=session==null ? "Disconnected" : ex.Message; }
         catch(Exception ex)
         {
             var reason=ex is System.IO.EndOfStreamException ? "Mac closed the connection." : ex.Message;

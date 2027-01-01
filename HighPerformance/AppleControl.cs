@@ -7,8 +7,8 @@ using static System.Buffers.Binary.BinaryPrimitives;
 namespace MacConnect.HP;
 
 // Apple RFB 3.889, RSA1 login, then the 1103 record channel.
-// This protocol does not certify the host identity. Use a trusted network.
-internal sealed class AppleControl(NetworkStream stream) : IDisposable
+// RSA1 does not certify the host identity. Check continuity on the same socket.
+internal sealed class AppleControl(NetworkStream stream,HostTrust trust) : IDisposable
 {
     readonly Aes cipher=Aes.Create();
     readonly Aes incoming=Aes.Create();
@@ -42,6 +42,7 @@ internal sealed class AppleControl(NetworkStream stream) : IDisposable
         try { server.ImportSubjectPublicKeyInfo(der,out _); }
         catch(CryptographicException){ server.ImportRSAPublicKey(der,out _); }
         if(server.KeySize!=2048) throw new IOException("Unexpected RSA1 key size.");
+        trust.Verify(server);
         var fields=RandomNumberGenerator.GetBytes(128);
         cipher.KeySize=128;
         cipher.GenerateKey();

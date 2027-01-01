@@ -1,0 +1,26 @@
+<Window x:Class="TrustWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:ClassModifier="internal"
+        Title="Mac Connect" Width="510" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ThemeMode="System"
+        FontFamily="Segoe UI" FontSize="14">
+ <StackPanel Margin="24">
+  <TextBlock Name="Heading" FontWeight="SemiBold" FontSize="21" Text="Trust this Mac?"/>
+  <TextBlock Name="Destination" Margin="0,5,0,16" TextWrapping="Wrap" FontWeight="SemiBold"/>
+  <TextBlock Name="Explanation" TextWrapping="Wrap"/>
+  <StackPanel Name="Previous" Margin="0,14,0,0" Visibility="Collapsed">
+   <TextBlock Text="Saved fingerprint" Opacity=".8"/>
+   <TextBox Name="OldKey" FontFamily="Consolas" IsReadOnly="True" Margin="0,4,0,0" Padding="8"/>
+  </StackPanel>
+  <StackPanel Name="CurrentKey">
+   <TextBlock Text="Mac fingerprint" Opacity=".8" Margin="0,14,0,4"/>
+   <TextBox Name="NewKey" FontFamily="Consolas" IsReadOnly="True" Padding="8"/>
+  </StackPanel>
+  <TextBlock Name="Note" TextWrapping="Wrap" Margin="0,14,0,22"/>
+  <CheckBox Name="SkipWarning" Content="Don’t show this warning again" Visibility="Collapsed" Margin="0,0,0,18"/>
+  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+   <Button Name="Cancel" Content="Cancel" MinWidth="96" Padding="12,6" IsCancel="True" IsDefault="True"/>
+   <Button Name="Trust" Content="Trust and connect" Padding="14,6" Margin="10,0,0,0"
+           Style="{DynamicResource AccentButtonStyle}" Click="Accept"/>
+  </StackPanel>
+ </StackPanel>
+</Window>

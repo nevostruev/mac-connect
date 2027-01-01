@@ -12,6 +12,17 @@ internal abstract class Session : IDisposable
     internal bool HighPerformance=>Display!=null;
     protected readonly TcpClient socket=new(){NoDelay=true};
     readonly InputQueue queue=new();
+    static readonly TimeSpan StartupLimit=TimeSpan.FromSeconds(25);
+    CancellationTokenSource? startup;
+
+    protected bool AwaitConfirmation(Func<bool> prompt)
+    {
+        // Network startup has a deadline. Give the user time to check the fingerprint.
+        var timer=startup!;
+        timer.CancelAfter(Timeout.Infinite);
+        try { return !timer.IsCancellationRequested && prompt(); }
+        finally { timer.CancelAfter(StartupLimit); }
+    }
 
     public void Dispose()
     {
@@ -25,7 +36,7 @@ internal abstract class Session : IDisposable
 
     public async Task Run(string host,int port,string user,byte[] password,Action<int,int,FrameBuffer> start)
     {
-        using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        using var timeout=startup=new CancellationTokenSource(StartupLimit);
         using var registration=timeout.Token.Register(Dispose);
         try
         {

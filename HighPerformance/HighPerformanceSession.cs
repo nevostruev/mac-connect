@@ -5,6 +5,10 @@ using static System.Buffers.Binary.BinaryPrimitives;
 internal sealed class HighPerformanceSession(DynamicDisplay display) : Session
 {
     internal override DynamicDisplay Display=>display;
+    internal string? SavedFingerprint {get;init;}
+    internal Func<string,bool>? ConfirmFirstUse {get;init;}
+    internal string? AcceptedFingerprint=>controlTrust?.Accepted;
+    HostTrust? controlTrust;
     internal Action<nint>? PresentSurface {get;set;}
     internal readonly AppleClipboard Pasteboard=new();
     internal void SendClipboard(byte[] packet)=>Send(packet);
@@ -12,7 +16,9 @@ internal sealed class HighPerformanceSession(DynamicDisplay display) : Session
 
     protected override async Task Serve(NetworkStream connection,string user,byte[] password,Action<int,int,FrameBuffer> start)
     {
-        using var channel=new AppleControl(connection);
+        controlTrust=new HostTrust(SavedFingerprint,
+            pin=>AwaitConfirmation(()=>ConfirmFirstUse?.Invoke(pin)==true));
+        using var channel=new AppleControl(connection,controlTrust);
         control=channel;
         var input=WriteLoop();
         try

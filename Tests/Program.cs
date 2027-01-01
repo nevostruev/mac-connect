@@ -23,6 +23,7 @@ ClipboardTests.Run();
 VideoTests.Run();
 await InputQueueTests.Run();
 await ControlTests.Run();
+await TrustTests.Run();
 using var listener=new TcpListener(IPAddress.Loopback,0);
 listener.Start();
 using var client=new StandardSession();
@@ -156,7 +157,13 @@ if(args.Contains("--vault"))
         Vault.Save(account,"sample"u8.ToArray());
         Vault.Save(second,"sample2"u8.ToArray());
         Check(Vault.List().Contains(account) && Vault.List().Contains(second));
+        var pinned=Vault.Pin(account,TrustTests.Pin);
+        Check(pinned.Target==account.Target && Vault.List().Contains(pinned));
+        Check(Vault.Read(pinned).AsSpan().SequenceEqual("sample"u8));
+        Check(!Vault.List().Contains(account) && Vault.List().Contains(second));
+        account=pinned;
         Vault.Save(account,"updated"u8.ToArray());
+        Check(Vault.List().Contains(pinned));
         Check(Vault.Read(account).AsSpan().SequenceEqual("updated"u8));
         Check(Vault.Read(second).AsSpan().SequenceEqual("sample2"u8));
     }

@@ -16,7 +16,7 @@ Control your Mac from Windows using the Screen Sharing service built into macOS.
 4. Enter your Mac account’s short username and password, then click **Connect**. To reconnect by double-clicking a card, select **Remember password on this PC** before connecting.
 
 > [!IMPORTANT]
-> Use a trusted network. Neither mode verifies the Mac’s identity. Standard sends screen and input traffic unencrypted. High Performance may blank the Mac display and rearrange its windows. [Review the security and privacy notes](SECURITY.md) before connecting.
+> Use a trusted network. On first use, verify the High Performance fingerprint before trusting the Mac. Saved accounts block changed keys. High Performance may blank the Mac display and rearrange its windows. Standard cannot verify the Mac and sends screen and input traffic unencrypted. [Review the security and privacy notes](SECURITY.md) before connecting.
 
 ## Which mode should I use?
 

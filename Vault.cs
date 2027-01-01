@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 
-internal record Profile(string Target, Computer Mac, string User)
+internal record Profile(string Target, Computer Mac, string User, string? Fingerprint=null)
 {
     internal bool Matches(Computer other) =>
         Mac.Port==other.Port && StringComparer.OrdinalIgnoreCase.Equals(Mac.Host,other.Host)
@@ -45,12 +45,21 @@ internal static class Vault
 
     static Profile? Decode(Credential entry)
     {
-        var parts=entry.Comment?.Split('|',5);
         if(entry.Type!=Generic || !entry.Target.StartsWith(Prefix,StringComparison.Ordinal)
-            || !Guid.TryParseExact(entry.Target[Prefix.Length..],"N",out _)
-            || parts is not ["v1",_,_,_,_] || !int.TryParse(parts[1],out int port)
-            || port is <1 or >65535 || string.IsNullOrWhiteSpace(entry.User)) return null;
-        return new(entry.Target,new Computer(parts[4],parts[2],port,parts[3]),entry.User);
+            || !Guid.TryParseExact(entry.Target[Prefix.Length..],"N",out _)) return null;
+        return ParseComment(entry.Target,entry.User,entry.Comment);
+    }
+
+    internal static Profile? ParseComment(string target,string user,string? comment)
+    {
+        if(comment==null || string.IsNullOrWhiteSpace(user)) return null;
+        bool pinned=comment.StartsWith("v2|",StringComparison.Ordinal);
+        // Keep the final display name intact, including any pipe characters.
+        var parts=comment.Split('|',pinned ? 6 : 5);
+        if(parts.Length!=(pinned ? 6 : 5) || (!pinned && parts[0]!="v1") ||
+            !int.TryParse(parts[1],out int port) || port is <1 or >65535) return null;
+        if(pinned && !MacConnect.HP.HostTrust.Valid(parts[4])) return null;
+        return new(target,new Computer(parts[^1],parts[2],port,parts[3]),user,pinned ? parts[4] : null);
     }
 
     public static List<Profile> List()
@@ -93,18 +102,49 @@ internal static class Vault
         finally { CredFree(ptr); }
     }
 
-    public static void Save(Profile profile,byte[] password)
+    internal static string Comment(Profile profile)
     {
         var mac=profile.Mac;
         if(mac.Host.Contains('|') || mac.ServiceHost.Contains('|') || mac.ToString().Contains('\0') || mac.ServiceHost.Contains('\0'))
             throw new ArgumentException("Invalid computer address.");
+        if(profile.Fingerprint is {} pin && !MacConnect.HP.HostTrust.Valid(pin))
+            throw new ArgumentException("Invalid Mac fingerprint.");
+        string comment=profile.Fingerprint==null
+            ? $"v1|{mac.Port}|{mac.Host}|{mac.ServiceHost}|{mac.Name}"
+            : $"v2|{mac.Port}|{mac.Host}|{mac.ServiceHost}|{profile.Fingerprint}|{mac.Name}";
+        if(comment.Length>255) throw new ArgumentException("The Mac name and address are too long for Credential Manager.");
+        return comment;
+    }
+
+    static Credential Entry(Profile profile)=>new() { Type=Generic, Persist=LocalMachine, Target=profile.Target,
+        User=profile.User, Comment=Comment(profile) };
+
+    public static Profile Pin(Profile original,string fingerprint)
+    {
+        if(original.Fingerprint!=null) throw new InvalidOperationException("Mac already has a fingerprint.");
+        var pinned=original with {Fingerprint=fingerprint};
+        var entry=Entry(pinned);
+        if(!CredRead(original.Target,Generic,0,out var ptr)) throw new Win32Exception();
+        try
+        {
+            if(Decode(Marshal.PtrToStructure<Credential>(ptr))!=original)
+                throw new InvalidOperationException("Saved account changed. Refresh Saved.");
+        }
+        finally { CredFree(ptr); }
+        const int PreserveCredentialBlob=1;
+        if(!CredWrite(ref entry,PreserveCredentialBlob)) throw new Win32Exception();
+        return pinned;
+    }
+
+    public static void Save(Profile profile,byte[] password)
+    {
+        var entry=Entry(profile);
         var data=Encoding.Convert(Encoding.UTF8,Encoding.Unicode,password);
         var handle=GCHandle.Alloc(data,GCHandleType.Pinned);
         try
         {
-            var entry=new Credential { Type=Generic, Persist=LocalMachine, Target=profile.Target,
-                User=profile.User, Comment=$"v1|{mac.Port}|{mac.Host}|{mac.ServiceHost}|{mac.Name}",
-                Size=data.Length, Blob=handle.AddrOfPinnedObject() };
+            entry.Size=data.Length;
+            entry.Blob=handle.AddrOfPinnedObject();
             if(!CredWrite(ref entry,0)) throw new Win32Exception();
         }
         finally { CryptographicOperations.ZeroMemory(data); handle.Free(); }
