@@ -4,7 +4,6 @@ using System.Net.Sockets;
 using System.Numerics;
 using System.Security.Cryptography;
 using System.Text;
-using System.Threading.Channels;
 using static System.Buffers.Binary.BinaryPrimitives;
 
 sealed class Session : IDisposable
@@ -18,14 +17,13 @@ sealed class Session : IDisposable
         if(HighPerformance) Send(packet);
     }
     readonly TcpClient socket = new() { NoDelay = true };
-    readonly record struct Outbound(byte[] Data,int WheelTicks);
-    readonly Channel<Outbound> queue = Channel.CreateBounded<Outbound>(1024);
+    readonly InputQueue queue=new();
     NetworkStream stream = null!;
     int width, height;
 
     public void Dispose()
     {
-        queue.Writer.TryComplete();
+        queue.Close();
         socket.Dispose();
     }
 
@@ -92,6 +90,15 @@ sealed class Session : IDisposable
 
     public async Task Run(string host, int port, string user, byte[] password,
         Action<int,int,FrameBuffer> start)
+    {
+        try { await RunConnection(host,port,user,password,start); }
+        catch(Exception ex) when(queue.Overloaded)
+        {
+            throw new IOException("Connection too slow to deliver input safely. Reconnect to continue.",ex);
+        }
+    }
+
+    async Task RunConnection(string host,int port,string user,byte[] password,Action<int,int,FrameBuffer> start)
     {
         using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25)))
         using (timeout.Token.Register(Dispose))
@@ -180,15 +187,14 @@ sealed class Session : IDisposable
 
     async Task WriteLoop(AppleControl? control=null)
     {
-        int buttons=0;
         try
         {
-            await foreach(var (message,ticks) in queue.Reader.ReadAllAsync())
+            while(await queue.ReadAsync() is {} item)
             {
+                var (message,ticks,_)=item;
                 // One queue entry per wheel event, even for a fast multi-notch spin.
                 if(ticks>0)
                 {
-                    buttons=message[1]&7;
                     if(control!=null) MapAppleInput(message);
                     var release=message.ToArray();
                     release[1]&=7;
@@ -199,24 +205,11 @@ sealed class Session : IDisposable
                     }
                     continue;
                 }
-                var outgoing=message;
-                if(message[0]==5)
-                {
-                    // Preserve the initial press/release position and wheel ticks.
-                    // Only collapse queued motion with unchanged button state.
-                    if(message[1]==buttons && buttons<8)
-                    {
-                        while(queue.Reader.TryPeek(out var next) && next.Data[0]==5 &&
-                              next.Data[1]==buttons && queue.Reader.TryRead(out var move))
-                            outgoing=move.Data;
-                    }
-                    buttons=message[1];
-                }
-                if(control==null) await stream.WriteAsync(outgoing);
+                if(control==null) await stream.WriteAsync(message);
                 else
                 {
-                    MapAppleInput(outgoing);
-                    control.Send(outgoing);
+                    MapAppleInput(message);
+                    control.Send(message);
                 }
             }
         }
@@ -239,7 +232,7 @@ sealed class Session : IDisposable
         }
     }
 
-    void Send(byte[] data,int ticks=0) { if(!queue.Writer.TryWrite(new(data,ticks))) Dispose(); }
+    void Send(byte[] data,int ticks=0) { if(!queue.Enqueue(data,ticks)) Dispose(); }
     void Request(bool incremental) => Send([3,(byte)(incremental?1:0),0,0,0,0,
         (byte)(width>>8),(byte)width,(byte)(height>>8),(byte)height]);
     public void Pointer(int mask,int x,int y) => Send([5,(byte)mask,(byte)(x>>8),(byte)x,(byte)(y>>8),(byte)y]);

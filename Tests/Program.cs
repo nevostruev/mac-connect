@@ -15,6 +15,7 @@ CursorTests.Run();
 SharpenTests.Run();
 ClipboardTests.Run();
 VideoTests.Run();
+await InputQueueTests.Run();
 using var listener=new TcpListener(IPAddress.Loopback,0);
 listener.Start();
 using var client=new Session();
