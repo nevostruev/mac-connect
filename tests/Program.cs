@@ -163,6 +163,47 @@ ExpectKey('[',true);
 ExpectKey('[',false);
 ExpectKey(98,false);
 Console.WriteLine("PASS: side buttons navigate once, preserve held keys and map Command in both modes");
+var pressed=new Dictionary<Key,int>();
+void TypeKey(Key key,bool down,bool shift,bool caps=false) =>
+    Check(MainWindow.HandleKey(key,down,shift,caps,pressed,client.KeyEvent));
+foreach(var (modifier,code) in new[]{(Key.LeftShift,0xffe1),(Key.RightShift,0xffe2)})
+{
+    TypeKey(modifier,true,true);
+    ExpectKey(code,true);
+    Key[] keys=[Key.A,Key.Z,Key.D0,Key.D1,Key.D2,Key.D3,Key.D4,Key.D5,Key.D6,Key.D7,Key.D8,Key.D9,
+        Key.OemMinus,Key.OemPlus,Key.OemComma,Key.OemPeriod,Key.Oem1,Key.Oem2,Key.Oem3,Key.Oem4,Key.Oem5,Key.Oem6,Key.Oem7];
+    const string shifted="AZ)!@#$%^&*(_+<>:?~{|}\"";
+    for(int i=0;i<keys.Length;i++)
+    {
+        TypeKey(keys[i],true,true);
+        TypeKey(keys[i],false,true);
+        ExpectKey(shifted[i],true);
+        ExpectKey(shifted[i],false);
+    }
+    TypeKey(Key.Left,true,true);
+    TypeKey(Key.Left,false,true);
+    ExpectKey(0xff51,true);
+    ExpectKey(0xff51,false);
+    TypeKey(Key.B,true,true);
+    TypeKey(modifier,false,false);
+    TypeKey(Key.B,false,false);
+    ExpectKey('B',true);
+    ExpectKey(code,false);
+    ExpectKey('B',false);
+}
+TypeKey(Key.A,true,false);
+TypeKey(Key.A,true,true);
+TypeKey(Key.A,false,false);
+ExpectKey('a',true);
+ExpectKey('a',false);
+ExpectKey('A',true);
+ExpectKey('A',false);
+TypeKey(Key.Z,true,true,true);
+TypeKey(Key.Z,false,false,true);
+ExpectKey('z',true);
+ExpectKey('z',false);
+Check(pressed.Count==0);
+Console.WriteLine("PASS: both Shift keys, US symbols, selection, early release, repeat and Caps Lock");
 s.Write([0,0,0,1,0,2,0,0,0,1,0,1,0,0,0,0]);
 try { await run.WaitAsync(TimeSpan.FromSeconds(5)); throw new Exception("Accepted invalid rectangle"); }
 catch(InvalidDataException) { Console.WriteLine("PASS: ARD, raw frame, input, bounds rejection"); }

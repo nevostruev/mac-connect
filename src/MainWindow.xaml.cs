@@ -12,7 +12,7 @@ public partial class MainWindow : Window
     Session? session;
     readonly ClipboardSync clipboard;
     WriteableBitmap? bitmap;
-    readonly HashSet<int> held = [];
+    readonly Dictionary<Key,int> held = [];
     int x,y,mask;
 
     public MainWindow()
@@ -191,10 +191,10 @@ public partial class MainWindow : Window
         if(session==null || framebuffer==null) return;
         // A drag can deliver buttons to the captured screen even outside its bounds.
         if(Screen.IsMouseCaptured && !new Rect(Screen.RenderSize).Contains(e.GetPosition(Screen))) return;
-        e.Handled=HandleNavigation(e.ChangedButton,e.RoutedEvent==Mouse.PreviewMouseDownEvent,held,session.KeyEvent);
+        e.Handled=HandleNavigation(e.ChangedButton,e.RoutedEvent==Mouse.PreviewMouseDownEvent,held.Values,session.KeyEvent);
     }
 
-    internal static bool HandleNavigation(MouseButton button,bool down,IReadOnlySet<int> held,Action<int,bool> send)
+    internal static bool HandleNavigation(MouseButton button,bool down,IEnumerable<int> held,Action<int,bool> send)
     {
         if(button is not (MouseButton.XButton1 or MouseButton.XButton2)) return false;
         // Consume both edges, but send one complete shortcut on press.
@@ -223,7 +223,7 @@ public partial class MainWindow : Window
 
     void Release()
     {
-        foreach(int k in held) session?.KeyEvent(k,false);
+        foreach(int k in held.Values) session?.KeyEvent(k,false);
         held.Clear();
         if(mask!=0) session?.Pointer(0,x,y);
         mask=0;
@@ -238,10 +238,25 @@ public partial class MainWindow : Window
             e.Handled=true;
             return;
         }
+        if(session!=null)
+            e.Handled=HandleKey(key,down,(Keyboard.Modifiers&ModifierKeys.Shift)!=0,
+                Keyboard.IsKeyToggled(Key.CapsLock),held,session.KeyEvent);
+    }
+
+    internal static bool HandleKey(Key key,bool down,bool shift,bool caps,Dictionary<Key,int> pressed,Action<int,bool> send)
+    {
+        // RFB uses the resulting character as the keysym, even with Shift down.
+        // Match key-up to the original symbol if the modifiers changed first.
+        if(!down)
+        {
+            if(!pressed.Remove(key,out int original)) return false;
+            send(original,false);
+            return true;
+        }
         int symbol=key switch
         {
-            >=Key.A and <=Key.Z => 'a'+(key-Key.A),
-            >=Key.D0 and <=Key.D9 => '0'+(key-Key.D0),
+            >=Key.A and <=Key.Z => ((shift^caps) ? 'A' : 'a')+(key-Key.A),
+            >=Key.D0 and <=Key.D9 => (shift ? ")!@#$%^&*(" : "0123456789")[key-Key.D0],
             >=Key.NumPad0 and <=Key.NumPad9 => '0'+(key-Key.NumPad0),
             >=Key.F1 and <=Key.F12 => 0xffbe+(key-Key.F1),
             Key.LeftCtrl=>0xffe7, Key.RightCtrl=>0xffe4, Key.LeftAlt=>0xffe9, Key.RightAlt=>0xffea,
@@ -250,14 +265,18 @@ public partial class MainWindow : Window
             Key.Delete=>0xffff, Key.Space=>32, Key.Home=>0xff50, Key.End=>0xff57,
             Key.PageUp=>0xff55, Key.PageDown=>0xff56,
             Key.Left=>0xff51, Key.Up=>0xff52, Key.Right=>0xff53, Key.Down=>0xff54,
-            Key.OemMinus=>'-', Key.OemPlus=>'=', Key.OemComma=>',', Key.OemPeriod=>'.',
-            Key.Oem1=>';', Key.Oem2=>'/', Key.Oem3=>96, Key.Oem4=>'[', Key.Oem5=>92, Key.Oem6=>']', Key.Oem7=>39,
+            Key.OemMinus=>shift ? '_' : '-', Key.OemPlus=>shift ? '+' : '=',
+            Key.OemComma=>shift ? '<' : ',', Key.OemPeriod=>shift ? '>' : '.',
+            Key.Oem1=>shift ? ':' : ';', Key.Oem2=>shift ? '?' : '/', Key.Oem3=>shift ? '~' : 96,
+            Key.Oem4=>shift ? '{' : '[', Key.Oem5=>shift ? '|' : '\\', Key.Oem6=>shift ? '}' : ']',
+            Key.Oem7=>shift ? '"' : '\'',
             _=>0
         };
-        if(symbol==0) return;
-        e.Handled=true;
-        if(down) held.Add(symbol);
-        else if(!held.Remove(symbol)) return;
-        session?.KeyEvent(symbol,down);
+        if(symbol==0) return false;
+        // Auto-repeat can switch case while the physical key stays down.
+        if(pressed.TryGetValue(key,out var previous) && previous!=symbol) send(previous,false);
+        pressed[key]=symbol;
+        send(symbol,true);
+        return true;
     }
 }
