@@ -19,9 +19,12 @@ public partial class MainWindow : Window
         InitializeComponent();
         string standardNotice=TrustNotice.Text;
         VideoMode.IsEnabled=MacConnect.HP.AppleStream.Installed;
-        ConnectionMode.SelectionChanged+=(_,_)=>TrustNotice.Text=ConnectionMode.SelectedIndex==1
-            ? "Encrypted video and input. Mac identity is unverified. Use a trusted network. The Mac display may go blank."
-            : standardNotice;
+        ConnectionMode.SelectionChanged+=(_,_)=>{
+            DynamicResolution.Visibility=ConnectionMode.SelectedIndex==1 ? Visibility.Visible : Visibility.Collapsed;
+            TrustNotice.Text=ConnectionMode.SelectedIndex==1
+                ? "Encrypted video and input. Mac identity is unverified. Use a trusted network. The Mac display may go blank. Dynamic resolution may move Mac windows."
+                : standardNotice;
+        };
         ConnectionMode.SelectedIndex=VideoMode.IsEnabled ? 1 : 0;
         SetupLibrary();
         SetupDesktop();
@@ -64,7 +67,11 @@ public partial class MainWindow : Window
         var mac=Destination(port);
         string? saveError=null;
         Library.IsEnabled=Fields.IsEnabled=false;
-        var current = session = new Session { HighPerformance=ConnectionMode.SelectedIndex==1 };
+        bool video=ConnectionMode.SelectedIndex==1;
+        var current = session = new Session {
+            HighPerformance=video,
+            Display=video && DynamicResolution.IsChecked==true ? new(ViewportMode()) : null
+        };
         using var cursors=new MacConnect.HP.CursorCache();
         current.CursorChanged=(id,image)=>Dispatcher.InvokeAsync(()=>{
             if(current==session) Screen.Cursor=cursors.Select(id,image);
@@ -143,8 +150,10 @@ public partial class MainWindow : Window
     {
         if(bitmap==null || Screen.ActualWidth<=0 || Screen.ActualHeight<=0) return;
         var p=e.GetPosition(Screen);
-        x=Math.Clamp((int)(p.X*bitmap.PixelWidth/Screen.ActualWidth),0,bitmap.PixelWidth-1);
-        y=Math.Clamp((int)(p.Y*bitmap.PixelHeight/Screen.ActualHeight),0,bitmap.PixelHeight-1);
+        var layout=session?.Display?.Actual;
+        int width=layout?.Width ?? bitmap.PixelWidth, height=layout?.Height ?? bitmap.PixelHeight;
+        x=Math.Clamp((int)(p.X*width/Screen.ActualWidth),0,width-1);
+        y=Math.Clamp((int)(p.Y*height/Screen.ActualHeight),0,height-1);
         mask=(int)e.LeftButton | ((int)e.MiddleButton<<1) | ((int)e.RightButton<<2);
         session?.Pointer(mask,x,y);
     }

@@ -18,6 +18,13 @@ public partial class MainWindow
     void SetupDesktop()
     {
         LoadPreferences();
+        Viewport.SizeChanged+=(_,_)=>ScheduleResize();
+        resizeDelay.Tick+=(_,_)=>{
+            resizeDelay.Stop();
+            if(session?.Display is {} display && WindowState!=WindowState.Minimized &&
+               Viewport.ActualWidth>0 && Viewport.ActualHeight>0)
+                display.Requested=ViewportMode();
+        };
         foreach(var button in new[]{Keys,More})
         {
             button.Click+=(_,_)=>{
@@ -34,6 +41,7 @@ public partial class MainWindow
         };
         StateChanged+=(_,_)=>{
             UpdateFitState();
+            ScheduleResize();
             if(fitOnRestore && WindowState==WindowState.Normal) Dispatcher.InvokeAsync(FitSession);
         };
         SizeChanged+=(_,_)=>UpdateFitState();
@@ -52,7 +60,7 @@ public partial class MainWindow
         SourceInitialized+=(_,_)=>System.Windows.Interop.HwndSource.FromHwnd(
             new System.Windows.Interop.WindowInteropHelper(this).Handle)?.AddHook(SizingHook);
         Screen.SizeChanged+=(_,_)=>UpdateSharpening();
-        DpiChanged+=(_,_)=>Dispatcher.InvokeAsync(()=>{ FitSession(); UpdateSharpening(); });
+        DpiChanged+=(_,_)=>Dispatcher.InvokeAsync(()=>{ FitSession(); ScheduleResize(); UpdateSharpening(); });
         PreviewKeyDown+=(_,e)=>{
             if(framebuffer==null) return;
             if(e.Key==Key.F11)
@@ -137,6 +145,41 @@ public partial class MainWindow
         session?.Resize(int.Parse(size[0]),int.Parse(size[1]));
     }
 
+    readonly DispatcherTimer resizeDelay=new(){Interval=TimeSpan.FromMilliseconds(250)};
+    const string ScaleKey="DisplayScale";
+    int displayPercent=100;
+
+    MacConnect.HP.DisplayMode ViewportMode()
+    {
+        var dpi=VisualTreeHelper.GetDpi(this);
+        bool opening=Desktop.Visibility!=Visibility.Visible;
+        var client=(FrameworkElement)Content;
+        double width=opening ? client.ActualWidth : Viewport.ActualWidth;
+        double height=opening ? client.ActualHeight-Toolbar.Height : Viewport.ActualHeight;
+        return MacConnect.HP.DisplayMode.Fit((int)Math.Round(width*dpi.DpiScaleX),
+            (int)Math.Round(height*dpi.DpiScaleY),displayPercent);
+    }
+
+    void ScheduleResize()
+    {
+        resizeDelay.Stop();
+        if(session?.Display!=null && framebuffer!=null) resizeDelay.Start();
+    }
+
+    void UpdateScaleMenu()
+    {
+        foreach(MenuItem item in DisplayScale.Items)
+            item.IsChecked=(string)item.Tag==displayPercent.ToString();
+    }
+
+    void SetDisplayScale(object sender,RoutedEventArgs e)
+    {
+        displayPercent=int.Parse((string)((MenuItem)sender).Tag);
+        UpdateScaleMenu();
+        ScheduleResize();
+        SavePreference(ScaleKey,displayPercent);
+    }
+
     const string Preferences=@"HKEY_CURRENT_USER\Software\MacConnect";
     const string SpeedKey="ScrollSpeed";
     const string SharpnessKey="Sharpness";
@@ -149,12 +192,16 @@ public partial class MainWindow
     {
         try
         {
+            if(Registry.GetValue(Preferences,ScaleKey,null) is int scale &&
+               DisplayScale.Items.Cast<MenuItem>().Any(item=>(string)item.Tag==scale.ToString()))
+                displayPercent=scale;
             Sharpness.IsChecked=Registry.GetValue(Preferences,SharpnessKey,null) is not 0;
             if(Registry.GetValue(Preferences,SpeedKey,null) is int saved &&
                WheelSpeed.Items.Cast<MenuItem>().Any(item=>(string)item.Tag==saved.ToString()))
                 wheelSpeed=saved;
         }
         catch(Exception ex) when(PreferenceError(ex)) { /* Keep the default on restricted PCs. */ }
+        UpdateScaleMenu();
         UpdateWheelMenu();
     }
 
@@ -193,6 +240,10 @@ public partial class MainWindow
         RemoteSize.Header=$"Remote resolution · {frame.Width} × {frame.Height}";
         ResizeResult.Text="";
         var owner=session!;
+        bool adaptive=owner.Display!=null;
+        FitButton.Visibility=FitWindow.Visibility=RemoteSize.Visibility=adaptive ? Visibility.Collapsed : Visibility.Visible;
+        DisplayScale.Visibility=adaptive ? Visibility.Visible : Visibility.Collapsed;
+        ScheduleResize();
         owner.LayoutChanged=(w,h,next,supported,error)=>Dispatcher.Invoke(()=>{
             if(session!=owner) return;
             RemoteSize.IsEnabled=supported;
@@ -247,6 +298,7 @@ public partial class MainWindow
         Paint(null,EventArgs.Empty);
         CompositionTarget.Rendering-=Paint;
         framebuffer=null;
+        resizeDelay.Stop();
         Screen.Effect=null;
         RestoreLogin();
     }

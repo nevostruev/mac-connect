@@ -59,7 +59,7 @@ internal static class AppleStream
 
     // Keep CUDA callbacks and video mapping on one worker. The sender uses
     // its own TCP writer, so input need not wait for a new video frame.
-    public static void Run(TcpClient client,AppleControl control,string user,byte[] password,
+    public static void Run(TcpClient client,AppleControl control,string user,byte[] password,DynamicDisplay? display,
         Action<int,int,FrameBuffer> start,Action<int,int,FrameBuffer> resize,Action<uint,byte[]?> cursorChanged)
     {
         var socket=client.Client ?? throw new ObjectDisposedException(nameof(client));
@@ -71,95 +71,127 @@ internal static class AppleStream
         using var audio=Bind(bind,address,remote.Port,socket);
         using var video=Bind(bind,address,remote.Port+1,socket);
         FrameBuffer? frame=null;
-        long started=0;
-        using var decoder=new NvDecoder((w,h,pixels)=>{
-            if(frame==null || frame.Width!=w || frame.Height!=h)
-            {
-                bool initial=frame==null;
-                frame=new FrameBuffer(w,h);
-                if(initial) start(w,h,frame); else resize(w,h,frame);
-            }
-            frame.Decoded("HEVC 444 · NVDEC",Stopwatch.GetTimestamp()-started);
-            frame.PublishVideo(pixels);
-        });
         client.ReceiveTimeout=7000;
         client.SendTimeout=5000;
-        control.Start(user,password);
-        using var offer=new MediaOffer();
-        using var receiver=new SecureMedia(offer.VideoIn);
-        using var audioReports=new SecureMedia(offer.AudioOut,true);
-        using var videoReports=new SecureMedia(offer.VideoOut,true);
-        byte[] packet=offer.Build();
-        try { control.Send(packet); }
-        finally { CryptographicOperations.ZeroMemory(packet); }
+        var sent=display?.Requested;
+        control.Start(user,password,sent);
+        DisplayMode? layout=null;
+        long pending=0;
+        Action<DisplayMode>? report=display==null ? null : mode=>layout=mode;
         using var cursors=new AppleCursor(cursorChanged,AppleCursor.SystemSize);
         void RequestCursor(bool full)
         {
             if(full) control.Send([3,0,0,0,0,0,255,255,255,255]);
             else control.Send([3,1,0,0,0,0,0,1,0,1]);
         }
-        RequestCursor(true);
-        long nextCursor=Environment.TickCount64+100;
-        long lastFullRequest=0;
-
-        var hevc=new HevcPackets((data,size,timestamp)=>{
-            started=Stopwatch.GetTimestamp();
-            decoder.Feed(data,size,timestamp);
-        });
-        byte[] buffer=new byte[8192];
-        long begin=Environment.TickCount64,feedback=0,lastKeyRequest=begin,lastControl=begin;
-        uint? source=null;
-        var reorder=new PacketOrder(hevc);
+        // Each confirmed layout change starts a new encoder and SRTP session.
+        // Keep the authenticated control socket and UDP bindings across offers.
         while(true)
         {
-            long now=Environment.TickCount64;
-            if(now>=feedback)
-            {
-                audio.Send(audioReports.ProtectReport(Report(offer.AudioId)));
-                video.Send(videoReports.ProtectReport(Report(offer.VideoId)));
-                feedback=now+400;
-            }
-            if(source.HasValue && hevc.Waiting && now-lastKeyRequest>=350)
-            {
-                audio.Send(videoReports.ProtectReport(Report(offer.VideoId,source)));
-                lastKeyRequest=now;
-            }
-            if(frame==null && now-begin>8000) throw new IOException("No HEVC picture. Check UDP connectivity or select Standard.");
-            if(now-lastControl>15000) throw new IOException("High Performance control connection timed out.");
-            if(client.Client==null) return;
-            if(socket.Poll(0,SelectMode.SelectRead))
-            {
-                var msg=control.Receive();
-                lastControl=now;
-                if(msg.Length>=20 && msg[0]==0 && ReadInt32BigEndian(msg.AsSpan(12))==1010
-                    && ReadUInt16BigEndian(msg.AsSpan(18))==3)
-                    throw new IOException("The Mac declined High Performance. Select Standard.");
-                if(cursors.Update(msg) && now-lastFullRequest>=500)
+            bool received=false;
+            long started=0;
+            using var decoder=new NvDecoder((w,h,pixels)=>{
+                received=true;
+                if(display!=null) display.Actual=layout;
+                if(frame==null || frame.Width!=w || frame.Height!=h)
                 {
-                    RequestCursor(true);
-                    lastFullRequest=now;
-                    nextCursor=now+100;
+                    bool initial=frame==null;
+                    frame=new FrameBuffer(w,h);
+                    if(initial) start(w,h,frame); else resize(w,h,frame);
                 }
-            }
-            // Keep cursor metadata flowing without requesting a second video stream.
-            if(now>=nextCursor)
+                frame.Decoded("HEVC 444 · NVDEC",Stopwatch.GetTimestamp()-started);
+                frame.PublishVideo(pixels);
+            });
+            using var offer=new MediaOffer();
+            using var receiver=new SecureMedia(offer.VideoIn);
+            using var audioReports=new SecureMedia(offer.AudioOut,true);
+            using var videoReports=new SecureMedia(offer.VideoOut,true);
+            byte[] packet=offer.Build();
+            try { control.Send(packet); }
+            finally { CryptographicOperations.ZeroMemory(packet); }
+            RequestCursor(true);
+            long nextCursor=Environment.TickCount64+100;
+            long lastFullRequest=0;
+
+            var hevc=new HevcPackets((data,size,timestamp)=>{
+                started=Stopwatch.GetTimestamp();
+                decoder.Feed(data,size,timestamp);
+            });
+            byte[] buffer=new byte[8192];
+            long begin=Environment.TickCount64,feedback=0,lastKeyRequest=begin,lastControl=begin;
+            uint? source=null;
+            var reorder=new PacketOrder(hevc);
+            while(true)
             {
-                RequestCursor(false);
-                nextCursor=now+50;
+                long now=Environment.TickCount64;
+                if(now>=feedback)
+                {
+                    audio.Send(audioReports.ProtectReport(Report(offer.AudioId)));
+                    video.Send(videoReports.ProtectReport(Report(offer.VideoId)));
+                    feedback=now+400;
+                }
+                if(source.HasValue && hevc.Waiting && now-lastKeyRequest>=350)
+                {
+                    audio.Send(videoReports.ProtectReport(Report(offer.VideoId,source)));
+                    lastKeyRequest=now;
+                }
+                if(!received && now-begin>8000) throw new IOException("No HEVC picture. Check UDP connectivity or select Standard.");
+                if(now-lastControl>15000) throw new IOException("High Performance control connection timed out.");
+                if(client.Client==null) return;
+                if(display!=null && received && layout!=null)
+                {
+                    if(pending!=0 && now-pending>5000)
+                        throw new IOException("Mac did not confirm the resize. Reconnect without dynamic resolution.");
+                    var request=display.Requested;
+                    if(pending==0 && request!=sent && request!=layout)
+                    {
+                        control.Send(request.Configuration());
+                        sent=request;
+                        pending=now;
+                    }
+                }
+                if(socket.Poll(0,SelectMode.SelectRead))
+                {
+                    var msg=control.Receive();
+                    lastControl=now;
+                    if(msg.Length>=20 && msg[0]==0 && ReadInt32BigEndian(msg.AsSpan(12))==1010
+                        && ReadUInt16BigEndian(msg.AsSpan(18))==3)
+                        throw new IOException("The Mac declined High Performance. Select Standard.");
+                    var previous=layout;
+                    bool changed=cursors.Update(msg,report);
+                    if(display!=null && changed && layout!=null)
+                    {
+                        pending=0;
+                        if(previous!=null && previous!=layout) break;
+                        if(received) display.Actual=layout;
+                    }
+                    if(changed && now-lastFullRequest>=500)
+                    {
+                        RequestCursor(true);
+                        lastFullRequest=now;
+                        nextCursor=now+100;
+                    }
+                }
+                // Keep cursor metadata flowing without requesting a second video stream.
+                if(now>=nextCursor)
+                {
+                    RequestCursor(false);
+                    nextCursor=now+50;
+                }
+                reorder.Flush(now);
+                if(!video.Client.Poll(5000,SelectMode.SelectRead)) continue;
+                int size=video.Client.Receive(buffer);
+                if(size<23 || (buffer[1]&127)!=100) continue;
+                var bytes=buffer.AsSpan(0,size);
+                int offset=receiver.Open(bytes,out long index);
+                if(offset==0) continue;
+                source??=ReadUInt32BigEndian(bytes[8..]);
+                frame?.Received(size);
+                int length=size-offset-10;
+                if((bytes[0]&32)!=0) length-=bytes[size-11];
+                if(length<=0) continue;
+                reorder.Push(bytes.Slice(offset,length),index,ReadUInt32BigEndian(bytes[4..]),(bytes[1]&128)!=0,now);
             }
-            reorder.Flush(now);
-            if(!video.Client.Poll(5000,SelectMode.SelectRead)) continue;
-            int size=video.Client.Receive(buffer);
-            if(size<23 || (buffer[1]&127)!=100) continue;
-            var bytes=buffer.AsSpan(0,size);
-            int offset=receiver.Open(bytes,out long index);
-            if(offset==0) continue;
-            source??=ReadUInt32BigEndian(bytes[8..]);
-            frame?.Received(size);
-            int length=size-offset-10;
-            if((bytes[0]&32)!=0) length-=bytes[size-11];
-            if(length<=0) continue;
-            reorder.Push(bytes.Slice(offset,length),index,ReadUInt32BigEndian(bytes[4..]),(bytes[1]&128)!=0,now);
         }
     }
 }

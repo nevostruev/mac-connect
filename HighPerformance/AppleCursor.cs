@@ -75,7 +75,7 @@ internal sealed class AppleCursor(Action<uint,byte[]?> changed,int targetSize=0)
     }
 
     // Returns true if the server changed layout and needs another full request.
-    public bool Update(ReadOnlySpan<byte> message)
+    public bool Update(ReadOnlySpan<byte> message,Action<DisplayMode>? report=null)
     {
         if(message.Length<4 || message[0]!=0) return false;
         bool layout=false;
@@ -103,6 +103,12 @@ internal sealed class AppleCursor(Action<uint,byte[]?> changed,int targetSize=0)
                 if(r.Length<14) break;
                 int length=14+ReadUInt16BigEndian(r[12..]);
                 if(length>r.Length) break;
+                if(encoding==1105 && length>=24 && report!=null)
+                {
+                    int w=ReadUInt16BigEndian(r[16..]),h=ReadUInt16BigEndian(r[18..]);
+                    int pw=ReadUInt16BigEndian(r[20..]),ph=ReadUInt16BigEndian(r[22..]);
+                    if(w*h!=0 && pw*ph!=0) report(new(w,h,pw,ph));
+                }
                 layout|=encoding==1105;
                 r=r[length..];
             }

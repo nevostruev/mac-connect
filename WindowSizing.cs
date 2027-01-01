@@ -98,7 +98,7 @@ public partial class MainWindow
 
     void FitSession()
     {
-        if(framebuffer==null || bitmap==null) return;
+        if(session?.Display!=null || framebuffer==null || bitmap==null) return;
         fitOnRestore=fullscreen || WindowState!=WindowState.Normal;
         if(fitOnRestore) return;
         var hwnd=new WindowInteropHelper(this).Handle;
@@ -120,7 +120,7 @@ public partial class MainWindow
     IntPtr SizingHook(IntPtr hwnd,int message,IntPtr edge,IntPtr data,ref bool handled)
     {
         const int WM_SIZING=0x214;
-        if(message!=WM_SIZING || framebuffer==null || fullscreen || WindowState!=WindowState.Normal)
+        if(message!=WM_SIZING || session?.Display!=null || framebuffer==null || fullscreen || WindowState!=WindowState.Normal)
             return IntPtr.Zero;
         var rect=Marshal.PtrToStructure<WindowRect>(data);
         if(!GetWindowRect(hwnd,out var current)) return IntPtr.Zero;

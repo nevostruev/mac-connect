@@ -64,7 +64,7 @@ internal sealed class AppleControl(NetworkStream stream) : IDisposable
         if(Int()!=0 || Int()!=0) throw new UnauthorizedAccessException("Mac rejected the Apple media login.");
     }
 
-    public void Start(string user,byte[] password)
+    public void Start(string user,byte[] password,DisplayMode? mode)
     {
         try { Authenticate(user,password); }
         finally { CryptographicOperations.ZeroMemory(password); }
@@ -98,6 +98,7 @@ internal sealed class AppleControl(NetworkStream stream) : IDisposable
             CryptographicOperations.ZeroMemory(next);
             stream.Write([18,0,0,2,0,1,0,0]);
             Thread.Sleep(200);
+            if(mode!=null) Send(mode.Configuration());
             Send(list);
             return;
         }

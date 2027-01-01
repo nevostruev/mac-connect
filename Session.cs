@@ -10,6 +10,7 @@ using static System.Buffers.Binary.BinaryPrimitives;
 sealed class Session : IDisposable
 {
     internal Action<uint,byte[]?>? CursorChanged {get;set;}
+    public DynamicDisplay? Display { get; init; }
     public bool HighPerformance { get; init; }
     readonly TcpClient socket = new() { NoDelay = true };
     readonly record struct Outbound(byte[] Data,int WheelTicks);
@@ -100,7 +101,7 @@ sealed class Session : IDisposable
                     var input=WriteLoop(control);
                     try
                     {
-                        AppleStream.Run(socket,control,user,password,(w,h,frame)=>{
+                        AppleStream.Run(socket,control,user,password,Display,(w,h,frame)=>{
                             timeout.CancelAfter(Timeout.Infinite);
                             start(w,h,frame);
                         },(w,h,frame)=>LayoutChanged?.Invoke(w,h,frame,false,0),

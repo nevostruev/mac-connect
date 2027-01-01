@@ -38,8 +38,33 @@ static class VideoTests
         Console.WriteLine("PASS: busy UDP port, delayed release, immediate reconnect and cancellation");
     }
 
+    static void VirtualDisplay()
+    {
+        var mode=DisplayMode.Fit(1800,1200,150);
+        Check(mode==new DisplayMode(1200,800,2400,1600));
+        Check(DisplayMode.Fit(3840,2160,200)==new DisplayMode(1920,1080,3840,2160));
+        Check(DisplayMode.Fit(3840,2160,150)==new DisplayMode(2560,1440,2560,1440));
+        Check(DisplayMode.Fit(5120,2880,100)==new DisplayMode(3840,2160,3840,2160));
+        Check(DisplayMode.Fit(120,80,100)==new DisplayMode(960,640,960,640));
+        Check(DisplayMode.Fit(1440,900,200)==new DisplayMode(960,600,1920,1200));
+        var packet=mode.Configuration();
+        Check(packet[0]==29 && ReadUInt16BigEndian(packet.AsSpan(2))==packet.Length-4);
+        var d=packet.AsSpan(12);
+        Check(ReadUInt16BigEndian(d)==d.Length && d[0x7d]==1 && d[0x81]==4 && d[0x9b]==1);
+        Check(ReadInt32BigEndian(d[0x9c..])==2400 && ReadInt32BigEndian(d[0xa4..])==1200);
+
+        using var cursor=new AppleCursor((_,_)=>{},32);
+        byte[] msg=[0,0,0,1,..new byte[8],0,0,4,81,0,10,0,5,4,176,3,32,9,96,6,64];
+        DisplayMode? actual=null;
+        cursor.Update(msg.AsSpan(0,msg.Length-1),m=>actual=m);
+        Check(actual==null);
+        Check(cursor.Update(msg,m=>actual=m) && actual==mode);
+        Console.WriteLine("PASS: virtual display scaling, configuration and Mac layout");
+    }
+
     public static void Run()
     {
+        VirtualDisplay();
         MediaPorts();
         using var offer=new MediaOffer();
         byte[] message=offer.Build();

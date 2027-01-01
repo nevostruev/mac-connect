@@ -148,6 +148,8 @@
        <ComboBoxItem Content="Standard (ARD)"/>
        <ComboBoxItem Name="VideoMode" Content="High Performance (HEVC)"/>
       </ComboBox>
+      <CheckBox Name="DynamicResolution" Content="Dynamic resolution" Visibility="Collapsed" Margin="0,0,0,10"
+                ToolTip="Resize a virtual Mac display to match this window. Mac windows may move."/>
       <CheckBox Name="Remember" Content="Remember password on this PC" Margin="0,0,0,12"/>
      </StackPanel>
      <Button Name="Connect" IsDefault="True" Content="Connect" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Style="{DynamicResource AccentButtonStyle}" Padding="9" FontWeight="SemiBold"/>
@@ -236,6 +238,13 @@
          <MenuItem Header="1440 × 900" Tag="1440,900" Click="ResizeRemote"/>
          <MenuItem Header="1920 × 1080" Tag="1920,1080" Click="ResizeRemote"/>
          <MenuItem Header="2560 × 1440" Tag="2560,1440" Click="ResizeRemote"/>
+        </MenuItem>
+        <MenuItem Name="DisplayScale" Header="Display scale" Visibility="Collapsed">
+         <MenuItem Header="100%" Tag="100" IsCheckable="True" Click="SetDisplayScale"/>
+         <MenuItem Header="125%" Tag="125" IsCheckable="True" Click="SetDisplayScale"/>
+         <MenuItem Header="150%" Tag="150" IsCheckable="True" Click="SetDisplayScale"/>
+         <MenuItem Header="175%" Tag="175" IsCheckable="True" Click="SetDisplayScale"/>
+         <MenuItem Header="200% (Retina)" Tag="200" IsCheckable="True" Click="SetDisplayScale"/>
         </MenuItem>
         <MenuItem Name="WheelSpeed" Header="Scroll speed">
          <MenuItem Header="1×" Tag="1" Click="SetWheelSpeed"/>
