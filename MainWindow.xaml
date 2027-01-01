@@ -186,7 +186,7 @@
       </ControlTemplate></Setter.Value>
      </Setter>
     </Style>
-    <Style x:Key="FitTool" TargetType="ToggleButton" BasedOn="{StaticResource Tool}">
+    <Style x:Key="ToggleTool" TargetType="ToggleButton" BasedOn="{StaticResource Tool}">
      <Style.Triggers>
       <Trigger Property="IsChecked" Value="True">
        <Setter Property="Background" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/>
@@ -235,7 +235,16 @@
                   IsCheckable="True" Checked="StatsChanged" Unchecked="StatsChanged"/>
        </ContextMenu></Button.ContextMenu>
       </Button>
-      <ToggleButton Name="FitButton" Style="{StaticResource FitTool}" ContentTemplate="{x:Null}" Click="FitWindowToMac"
+      <ToggleButton Name="ClipboardButton" Style="{StaticResource ToggleTool}" ContentTemplate="{x:Null}"
+              Visibility="{Binding Visibility, ElementName=SharedClipboard}"
+              IsChecked="{Binding IsChecked, ElementName=SharedClipboard, Mode=TwoWay}"
+              Click="ToggleClipboard" AutomationProperties.Name="Shared Clipboard"
+              ToolTip="Shared Clipboard — Share newly copied text both ways, even in the background. Remembered for all HEVC connections.">
+       <Path Width="16" Height="18" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
+             StrokeThickness="1.35" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+             Data="M5,3 H3 Q1.5,3 1.5,4.5 V15.5 Q1.5,17 3,17 H13 Q14.5,17 14.5,15.5 V4.5 Q14.5,3 13,3 H11 M5,1 H11 V5 H5 Z M5,9 H11 M5,12.5 H9"/>
+      </ToggleButton>
+      <ToggleButton Name="FitButton" Style="{StaticResource ToggleTool}" ContentTemplate="{x:Null}" Click="FitWindowToMac"
               ToolTip="Fit window to Mac" AutomationProperties.Name="Fit window to Mac">
        <Path Width="18" Height="16" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
              StrokeThickness="1.25" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
