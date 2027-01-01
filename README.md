@@ -6,6 +6,10 @@ Enable Screen Sharing for your Mac account. Enter the Mac hostname, port (usuall
 
 Launching Mac Connect again brings the existing window forward in the same Windows user session. It restores a minimized window and leaves the current Mac connection running.
 
+## Window size
+
+Mac Connect remembers the normal window size when you disconnect or close the viewer, separately for each host, port, username and connection mode. Fullscreen and maximized windows keep their previous normal size. Reconnecting fits the window inside the current work area. Standard mode adjusts the height to match the remote aspect ratio. The login window keeps its own size.
+
 ## Resize feedback
 
 In High Performance mode, a small badge at the top center of the desktop shows the requested Mac resolution while resizing. The desktop blurs while the Mac changes resolution and clears as soon as the new picture is displayed. When the picture updates, the badge shows the actual logical resolution chosen by macOS and fades away. It does not intercept clicks.

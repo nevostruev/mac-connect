@@ -37,6 +37,52 @@ public partial class MainWindow
 
     int MinimumPixels()=> (int)Math.Ceiling(MinWidth*VisualTreeHelper.GetDpi(this).DpiScaleX);
 
+    SavedWindow? savedWindow;
+    Size beforeFullscreen;
+
+    void SaveWindowSize()
+    {
+        if(savedWindow==null || framebuffer==null) return;
+        var size=fullscreen ? beforeFullscreen : RestoreBounds.Size;
+        if(!size.IsEmpty) savedWindow.Save(size);
+    }
+
+    Size ClampWindow(Size size)
+    {
+        var hwnd=new WindowInteropHelper(this).Handle;
+        var monitor=new MonitorInfo{Size=Marshal.SizeOf<MonitorInfo>()};
+        if(hwnd==IntPtr.Zero || !GetMonitorInfoW(MonitorFromWindow(hwnd,2),ref monitor)) return size;
+        var dpi=VisualTreeHelper.GetDpi(this);
+        return new Size(Math.Min(size.Width,monitor.Work.Width/dpi.DpiScaleX),
+            Math.Min(size.Height,monitor.Work.Height/dpi.DpiScaleY));
+    }
+
+    void RestoreSessionSize(Size? saved,bool adaptive)
+    {
+        if(saved is not {} size) { FitSession(); return; }
+        WindowState=WindowState.Normal;
+        var hwnd=new WindowInteropHelper(this).Handle;
+        var monitor=new MonitorInfo{Size=Marshal.SizeOf<MonitorInfo>()};
+        if(hwnd==IntPtr.Zero || !GetWindowRect(hwnd,out var current) ||
+           !GetMonitorInfoW(MonitorFromWindow(hwnd,2),ref monitor)) { FitSession(); return; }
+        var dpi=VisualTreeHelper.GetDpi(this);
+        int width=(int)Math.Round(size.Width*dpi.DpiScaleX);
+        int height=(int)Math.Round(size.Height*dpi.DpiScaleY);
+        WindowRect r;
+        if(adaptive) r=SessionSize.Center(monitor.Work,current,width,height);
+        else
+        {
+            var geometry=Geometry(hwnd,current);
+            r=geometry.Fit(monitor.Work,current,MinimumPixels(),width);
+            if(r.Width==geometry.Fit(monitor.Work,current,MinimumPixels()).Width)
+            {
+                FitSession();
+                return;
+            }
+        }
+        SetWindowPos(hwnd,IntPtr.Zero,r.Left,r.Top,r.Width,r.Height,0x14);
+    }
+
     void BeginSizing()
     {
         loginState=WindowState;

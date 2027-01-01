@@ -27,7 +27,7 @@ public partial class MainWindow : Window
         ConnectionMode.SelectedIndex=VideoMode.IsEnabled ? 1 : 0;
         SetupLibrary();
         SetupDesktop();
-        Closing += (_,_)=>{ Paint(null,EventArgs.Empty); SavePreview(); };
+        Closing += (_,_)=>{ SaveWindowSize(); Paint(null,EventArgs.Empty); SavePreview(); };
         Closed += (_,_)=>session?.Dispose();
         Connect.Click += async (_,_)=>await Open();
         Disconnect.Click += (_,_)=>Stop();
@@ -65,10 +65,12 @@ public partial class MainWindow : Window
         byte[]? password=typed ? Encoding.UTF8.GetBytes(Password.Password) : null;
         var pending=typed && remember ? password!.ToArray() : null;
         var mac=Destination(port);
+        bool adaptive=ConnectionMode.SelectedIndex==1;
+        var saved=SavedWindow.Load(mac,User.Text.Trim(),adaptive);
         string? saveError=null;
         Library.IsEnabled=Fields.IsEnabled=false;
         var current = session = new Session {
-            Display=ConnectionMode.SelectedIndex==1 ? new(ViewportMode()) : null
+            Display=adaptive ? new(ViewportMode(saved.Size)) : null
         };
         using var cursors=new MacConnect.HP.CursorCache();
         current.CursorChanged=(id,image)=>Dispatcher.InvokeAsync(()=>{
@@ -105,7 +107,7 @@ public partial class MainWindow : Window
                         finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(pending); }
                     }
                     previewAccount=remember ? account : null;
-                    StartDisplay(current,frame,mac);
+                    StartDisplay(current,frame,mac,saved);
                     Screen.Focus();
                 })));
             Status.Text="Disconnected";

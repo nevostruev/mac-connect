@@ -7,7 +7,7 @@ internal static class Preferences
 {
     const string Path=@"HKEY_CURRENT_USER\Software\MacConnect";
 
-    static bool Unavailable(Exception ex) =>
+    internal static bool Unavailable(Exception ex) =>
         ex is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException;
 
     internal static int? Read(Preference key)

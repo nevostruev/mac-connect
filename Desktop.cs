@@ -90,6 +90,7 @@ public partial class MainWindow
 
     void ToggleFull(object sender,RoutedEventArgs e)
     {
+        if(!fullscreen) beforeFullscreen=RestoreBounds.Size;
         fullscreen=!fullscreen;
         if(fullscreen)
         {
@@ -153,13 +154,19 @@ public partial class MainWindow
     readonly DispatcherTimer resizeDelay=new(){Interval=TimeSpan.FromMilliseconds(250)};
     int displayPercent=100;
 
-    MacConnect.HP.DisplayMode ViewportMode()
+    MacConnect.HP.DisplayMode ViewportMode(Size? saved=null)
     {
         var dpi=VisualTreeHelper.GetDpi(this);
         bool opening=Desktop.Visibility!=Visibility.Visible;
         var client=(FrameworkElement)Content;
         double width=opening ? client.ActualWidth : Viewport.ActualWidth;
         double height=opening ? client.ActualHeight-Toolbar.Height : Viewport.ActualHeight;
+        if(saved is {} size)
+        {
+            var outer=ClampWindow(size);
+            width=outer.Width-(ActualWidth-client.ActualWidth);
+            height=outer.Height-(ActualHeight-client.ActualHeight)-Toolbar.Height;
+        }
         return MacConnect.HP.DisplayMode.Fit((int)Math.Round(width*dpi.DpiScaleX),
             (int)Math.Round(height*dpi.DpiScaleY),displayPercent);
     }
@@ -251,7 +258,7 @@ public partial class MainWindow
         ResizeResult.Text=message;
     }
 
-    internal void StartDisplay(Session owner,FrameBuffer frame,Computer mac)
+    internal void StartDisplay(Session owner,FrameBuffer frame,Computer mac,SavedWindow? saved=null)
     {
         session=owner;
         bitmap=new(frame.Width,frame.Height,96,96,PixelFormats.Bgr32,null);
@@ -259,6 +266,7 @@ public partial class MainWindow
         Login.Visibility=Visibility.Collapsed;
         Desktop.Visibility=Visibility.Visible;
         BeginSizing();
+        savedWindow=saved;
         framebuffer=frame;
         frame.Ready=QueuePaint;
         RemoteSize.IsEnabled=false;
@@ -294,7 +302,7 @@ public partial class MainWindow
         DestinationTitle.Text=mac.Name==mac.Host ? mac.Host : $"{mac.Name}   ·   {mac.Host}";
         if(session?.HighPerformance==true) DestinationTitle.Text+="   ·   HEVC";
         Numbers.Text="Measuring…";
-        FitSession();
+        RestoreSessionSize(saved?.Size,adaptive);
         UpdateSharpening();
         sample.Start();
     }
@@ -331,6 +339,8 @@ public partial class MainWindow
     {
         if(framebuffer==null) return;
         CompositionTarget.Rendering-=Paint;
+        SaveWindowSize();
+        savedWindow=null;
         framebuffer.Ready=null;
         sample.Stop();
         clipboard.Stop();

@@ -28,6 +28,20 @@ static class WindowTests
 
     static void CheckWindow()
     {
+        var mac=new Computer("Test","office.local",5900);
+        string key=SavedWindow.Id(mac,"user",true);
+        Check(key==SavedWindow.Id(mac with {Host="OFFICE.local",Name="Renamed"},"user",true) &&
+            key!=SavedWindow.Id(mac,"other",true) && key!=SavedWindow.Id(mac,"user",false) &&
+            key!=SavedWindow.Id(mac with {Port=5901},"user",true),"session identity");
+        var saved=new Size(1350,811);
+        Check(SavedWindow.Decode(SavedWindow.Encode(saved))==saved && SavedWindow.Decode(-1L)==null &&
+            SavedWindow.Decode("invalid")==null,"window preference");
+        var work=new WindowRect{Left=-1920,Right=0,Top=0,Bottom=1080};
+        var centered=SessionSize.Center(work,work,1350,811);
+        Check(centered.Width==1350 && centered.Height==811 && centered.Left==-1635,"center");
+        Check(SessionSize.Center(work,work,3840,2160).Equals(work),"smaller monitor");
+        Console.WriteLine("PASS: per-session window identity, size round trip and work area bounds");
+
         var w=new MainWindow();
         // No Show(), network connection, preference writes or real clipboard changes.
         w.SharedClipboard.IsChecked=false;

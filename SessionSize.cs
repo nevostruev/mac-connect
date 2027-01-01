@@ -18,6 +18,13 @@ internal readonly record struct SessionSize(int Width,int Height,int Bar,int Fra
         int max=Math.Min(work.Width,WidthFor(work.Height));
         int w=Math.Clamp(preferredWidth??(Width+FrameWidth),Math.Min(max,minWidth),max);
         int h=HeightFor(w);
+        return Center(work,current,w,h);
+    }
+
+    internal static WindowRect Center(WindowRect work,WindowRect current,int w,int h)
+    {
+        w=Math.Min(work.Width,w);
+        h=Math.Min(work.Height,h);
         int x=Math.Clamp(current.Left+(current.Width-w)/2,work.Left,work.Right-w);
         int y=Math.Clamp(current.Top+(current.Height-h)/2,work.Top,work.Bottom-h);
         return new WindowRect{Left=x,Top=y,Right=x+w,Bottom=y+h};
