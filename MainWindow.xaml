@@ -208,6 +208,12 @@
         <MenuItem Header="Performance" InputGestureText="Ctrl+Shift+F12" Click="ToggleStats"/>
        </ContextMenu></Button.ContextMenu>
       </Button>
+      <Button Name="FitButton" Style="{StaticResource Tool}" ContentTemplate="{x:Null}" Click="FitWindowToMac"
+              ToolTip="Fit window to Mac" AutomationProperties.Name="Fit window to Mac">
+       <Path Width="18" Height="16" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+             StrokeThickness="1.25" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+             Data="M1,5 V1 H5 M13,1 H17 V5 M17,11 V15 H13 M5,15 H1 V11 M4,5 H14 V11 H4 Z"/>
+      </Button>
       <Button Name="Full" Content="&#xE740;" Style="{StaticResource Tool}" Click="ToggleFull" ToolTip="Fullscreen (F11)" AutomationProperties.Name="Toggle fullscreen"/>
       <Button Name="More" Style="{StaticResource Tool}" Content="&#xE712;" ToolTip="Display options" AutomationProperties.Name="Display options">
        <Button.ContextMenu><ContextMenu FontFamily="Segoe UI" FontSize="14">
