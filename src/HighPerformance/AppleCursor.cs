@@ -14,7 +14,10 @@ internal sealed class AppleCursor(Action<uint,byte[]?> changed,int targetSize=0)
     // native text pointer. Null remains a request to select a cached cursor.
     internal static readonly byte[] TextPointer=Array.Empty<byte>();
 
-    internal static bool IsTextPointer(byte[] data,int w,int h,int x,int y)
+    internal static bool IsTextPointer(byte[] data,int w,int h,int x,int y) =>
+        HasBeam(data,w,h,x,y,false) || HasBeam(data,w,h,x,y,true);
+
+    static bool HasBeam(byte[] data,int w,int h,int x,int y,bool light)
     {
         // Look for a continuous, narrow stem and wider caps at both ends.
         // Measure the ink rather than the transparent padding or shadow.
@@ -29,7 +32,7 @@ internal sealed class AppleCursor(Action<uint,byte[]?> changed,int targetSize=0)
             if(data[4*w*h+p]<140) continue;
             int b=data[4*p],g=data[4*p+1],r=data[4*p+2];
             if(Math.Max(r,Math.Max(g,b))-Math.Min(r,Math.Min(g,b))>45) return false;
-            if(r+g+b>360) continue;
+            if(light ? r+g+b<405 : r+g+b>360) continue;
             int row=p/w,col=p%w;
             top=Math.Min(top,row);
             bottom=row;
@@ -55,10 +58,12 @@ internal sealed class AppleCursor(Action<uint,byte[]?> changed,int targetSize=0)
             else
             {
                 if(Math.Abs(left[row]+right[row]-2*center)>2) return false;
+                // Outlined beams can have a small diamond or crossbar at the hotspot.
+                if(Math.Abs(row-middle)<=height*.1 && width<=height*.38) continue;
                 stem=Math.Max(stem,width);
             }
         }
-        return stem<=Math.Max(2,height*.18) && Math.Min(upper,lower)>=stem+2;
+        return stem<=Math.Max(2,height*.22) && Math.Min(upper,lower)>=stem+2;
     }
 
     [DllImport("user32.dll")]
@@ -142,7 +147,6 @@ internal sealed class AppleCursor(Action<uint,byte[]?> changed,int targetSize=0)
         }
 
         if(IsTextPointer(data,w,h,x,y)) return TextPointer;
-        int longest=Math.Max(w,h);
         int axis=targetSize is >0 and <=256 ? ResizeCursor.Direction(data,w,h,x,y) : -1;
         if(axis>=0)
         {
@@ -151,15 +155,10 @@ internal sealed class AppleCursor(Action<uint,byte[]?> changed,int targetSize=0)
             count=w*h;
             data=ResizeCursor.Draw(axis,targetSize);
         }
-        else if(targetSize is >0 and <=256 && targetSize!=longest)
+        else if(targetSize is >0 and <=256)
         {
-            int width=Math.Max(1,(w*targetSize+longest/2)/longest);
-            int height=Math.Max(1,(h*targetSize+longest/2)/longest);
-            data=Resample(data,w,h,width,height);
-            x=Math.Min(width-1,(x*width+w/2)/w);
-            y=Math.Min(height-1,(y*height+h/2)/h);
-            w=width;
-            h=height;
+            data=FitArtwork(data,w,h,targetSize,ref x,ref y);
+            w=h=targetSize;
             count=w*h;
         }
 
@@ -196,6 +195,42 @@ internal sealed class AppleCursor(Action<uint,byte[]?> changed,int targetSize=0)
         }
         writer.Write(mask);
         return visible ? file.ToArray() : null;
+    }
+
+    // Windows reports the entire cursor canvas, including transparent margins.
+    // Match the visible span of our resize pointers without enlarging artwork
+    // that already has enough padding. Keep the canvas at the system size.
+    static byte[] FitArtwork(byte[] data,int w,int h,int size,ref int x,ref int y)
+    {
+        var alpha=data.AsSpan(4*w*h);
+        int peak=0;
+        foreach(byte a in alpha) peak=Math.Max(peak,a);
+        int left=w,top=h,right=-1,bottom=-1;
+        for(int p=0;p<alpha.Length;p++)
+        {
+            if(alpha[p]*2<peak) continue;
+            left=Math.Min(left,p%w);
+            right=Math.Max(right,p%w);
+            top=Math.Min(top,p/w);
+            bottom=p/w;
+        }
+        int span=Math.Max(right-left+1,bottom-top+1);
+        double scale=Math.Min((double)size/Math.Max(w,h),size*.6/span);
+        int width=Math.Max(1,(int)Math.Round(w*scale));
+        int height=Math.Max(1,(int)Math.Round(h*scale));
+        int dx=(size-width)/2,dy=(size-height)/2;
+        x=dx+Math.Min(width-1,(x*width+w/2)/w);
+        y=dy+Math.Min(height-1,(y*height+h/2)/h);
+        var image=width==w && height==h ? data : Resample(data,w,h,width,height);
+        if(width==size && height==size) return image;
+        byte[] canvas=new byte[size*size*5];
+        for(int row=0;row<height;row++)
+        {
+            int dest=(dy+row)*size+dx;
+            Array.Copy(image,row*width*4,canvas,dest*4,width*4);
+            Array.Copy(image,width*height*4+row*width,canvas,size*size*4+dest,width);
+        }
+        return canvas;
     }
 
     // Catmull-Rom interpolation. Widen the filter for downsampling and
