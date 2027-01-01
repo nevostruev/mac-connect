@@ -192,6 +192,14 @@ static class GpuProbe
         {
             var target=new RenderTargetBitmap(640,404,96,96,PixelFormats.Pbgra32);
             target.Render(w.Desktop);
+            if(w.Screen.Effect==null)
+            {
+                // Sample the bright half of the frame at the toolbar boundary.
+                int[] seam=new int[2];
+                target.CopyPixels(new Int32Rect(480,43,1,2),seam,4,0);
+                if(seam[0]!=0 || (seam[1]&255)<225)
+                    throw new Exception("Unexpected separator between the toolbar and GPU image");
+            }
             int[] row=new int[6];
             target.CopyPixels(new Int32Rect(317,210,6,1),row,24,0);
             return row.Select(pixel=>pixel & 255).ToArray();

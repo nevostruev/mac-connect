@@ -53,6 +53,15 @@ static class WindowTests
         void Drain()=>w.Dispatcher.Invoke(()=>{},DispatcherPriority.Background);
         Drain();
         Check(w.Screen.Source==null && first.Ready==null && owner.PresentSurface!=null,"GPU only");
+        var bounds=new Rect(0,0,960,540+w.Toolbar.Height);
+        w.Desktop.Measure(bounds.Size);
+        w.Desktop.Arrange(bounds);
+        w.Desktop.UpdateLayout();
+        var toolbarBottom=w.Toolbar.TranslatePoint(new Point(0,w.Toolbar.ActualHeight),w.Desktop).Y;
+        var viewportTop=w.Viewport.TranslatePoint(new Point(0,0),w.Desktop).Y;
+        Check(toolbarBottom==viewportTop,"toolbar and viewport must meet");
+        Check(w.Screen.Focusable && w.Screen.FocusVisualStyle==null,"desktop must accept keyboard focus without drawing an outline");
+        Console.WriteLine("PASS: flush toolbar edge and focusable desktop without a focus outline");
         Check(w.ClipboardButton.Visibility==Visibility.Visible && w.FitButton.Visibility==Visibility.Collapsed,"HEVC tools");
         using(var gpu=new GpuPresenter())
         {
