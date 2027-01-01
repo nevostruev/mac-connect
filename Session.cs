@@ -222,5 +222,21 @@ sealed class Session : IDisposable
     void Request(bool incremental) => Send([3,(byte)(incremental?1:0),0,0,0,0,
         (byte)(width>>8),(byte)width,(byte)(height>>8),(byte)height]);
     public void Pointer(int mask,int x,int y) => Send([5,(byte)mask,(byte)(x>>8),(byte)x,(byte)(y>>8),(byte)y]);
+    int wheelRemainder;
+    public void Scroll(int delta,int speed,int mask,int x,int y)
+    {
+        // Windows reports 120 units per notch. Keep fractional motion from
+        // precision wheels, but don't let it delay a change of direction.
+        if(delta==0) return;
+        if(Math.Sign(delta)!=Math.Sign(wheelRemainder)) wheelRemainder=0;
+        int units=wheelRemainder+Math.Clamp(delta,-1200,1200)*Math.Clamp(speed,1,5);
+        wheelRemainder=units%120;
+        int button=units>0 ? 8 : 16;
+        for(int i=0;i<Math.Abs(units/120);i++)
+        {
+            Pointer(mask|button,x,y);
+            Pointer(mask,x,y);
+        }
+    }
     public void KeyEvent(int key,bool down) => Send([4,(byte)(down?1:0),0,0,0,0,(byte)(key>>8),(byte)key]);
 }

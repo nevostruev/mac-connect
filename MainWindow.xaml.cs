@@ -33,7 +33,11 @@ public partial class MainWindow : Window
         Screen.MouseMove += (_,e)=>Move(e);
         Screen.MouseDown += (_,e)=>{ Screen.CaptureMouse(); Move(e); };
         Screen.MouseUp += (_,e)=>{ Move(e); if(mask==0) Screen.ReleaseMouseCapture(); };
-        Screen.MouseWheel += (_,e)=>{ Move(e); session?.Pointer(mask|(e.Delta>0?8:16),x,y); session?.Pointer(mask,x,y); };
+        Screen.MouseWheel += (_,e)=>{
+            Move(e);
+            session?.Scroll(e.Delta,wheelSpeed,mask,x,y);
+            e.Handled=true;
+        };
         Screen.PreviewKeyDown += (_,e)=>KeyboardEvent(e,true);
         Screen.PreviewKeyUp += (_,e)=>KeyboardEvent(e,false);
     }

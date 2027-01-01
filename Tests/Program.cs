@@ -92,6 +92,17 @@ while(lastMove[1]==1)
 }
 Check(lastMove[1]==0 && Read(6)[1]==8 && Read(6)[1]==8 && Read(8)[1]==0);
 Console.WriteLine("PASS: drag endpoint, release, wheel and key ordering");
+client.Scroll(120,3,1,1,0);
+client.Scroll(-240,2,1,1,0);
+client.Scroll(20,3,1,1,0);
+client.Scroll(20,3,1,1,0);
+client.Scroll(30,3,1,1,0);
+client.Scroll(-40,3,1,1,0);
+client.KeyEvent(98,true);
+foreach(byte button in new byte[]{9,9,9,17,17,17,17,9,17})
+    Check(Read(12).SequenceEqual(new byte[]{5,button,0,1,0,0,5,1,0,1,0,0}));
+Check(Read(8)[0]==4);
+Console.WriteLine("PASS: wheel speed, combined notches, fractional movement, reversal and held button");
 s.Write([0,0,0,1,0,2,0,0,0,1,0,1,0,0,0,0]);
 try { await run.WaitAsync(TimeSpan.FromSeconds(5)); throw new Exception("Accepted invalid rectangle"); }
 catch(InvalidDataException) { Console.WriteLine("PASS: ARD, raw frame, input, bounds rejection"); }

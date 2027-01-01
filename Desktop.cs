@@ -113,6 +113,13 @@ public partial class MainWindow
         session?.Resize(int.Parse(size[0]),int.Parse(size[1]));
     }
 
+    int wheelSpeed=3;
+    void SetWheelSpeed(object sender,RoutedEventArgs e)
+    {
+        wheelSpeed=int.Parse((string)((MenuItem)sender).Tag);
+        foreach(MenuItem item in WheelSpeed.Items) item.IsChecked=item==sender;
+    }
+
     void Quality(object sender,RoutedEventArgs e)
     {
         foreach(var item in new[]{Fast,Balanced,Sharp}) item.IsChecked=item==sender;
