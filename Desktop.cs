@@ -33,8 +33,10 @@ public partial class MainWindow
             else if(e.LeftButton==MouseButtonState.Pressed) DragMove();
         };
         StateChanged+=(_,_)=>{
+            UpdateFitState();
             if(fitOnRestore && WindowState==WindowState.Normal) Dispatcher.InvokeAsync(FitSession);
         };
+        SizeChanged+=(_,_)=>UpdateFitState();
         Reveal.MouseEnter+=(_,_)=>{ Toolbar.Visibility=Visibility.Visible; ScheduleHide(); };
         Toolbar.MouseLeave+=(_,_)=>ScheduleHide();
         hide.Tick+=(_,_)=>{
@@ -100,6 +102,7 @@ public partial class MainWindow
         Viewport.Margin=new Thickness(0,fullscreen ? 0 : 44,0,0);
         Full.Content=fullscreen ? "\uE73F" : "\uE740";
         Full.ToolTip=fullscreen ? "Exit fullscreen (F11)" : "Fullscreen (F11)";
+        UpdateFitState();
         ScheduleHide();
         Screen.Focus();
     }

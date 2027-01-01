@@ -157,7 +157,7 @@
    </ScrollViewer></Border>
   </Grid>  <Grid Name="Desktop" Visibility="Collapsed">
    <Grid.Resources>
-    <Style x:Key="Tool" TargetType="Button">
+    <Style x:Key="Tool" TargetType="ButtonBase">
      <!-- Only glyphs use the icon font. Menus and tooltips inherit Segoe UI. -->
      <Setter Property="ContentTemplate">
       <Setter.Value>
@@ -167,14 +167,17 @@
       </Setter.Value>
      </Setter>
      <Setter Property="FontSize" Value="16"/>
+     <Setter Property="Background" Value="Transparent"/>
      <Setter Property="Foreground" Value="{Binding Foreground, ElementName=DestinationTitle}"/>
      <Setter Property="Width" Value="40"/>
      <Setter Property="Height" Value="32"/>
      <Setter Property="Focusable" Value="False"/>
      <Setter Property="Template">
-      <Setter.Value><ControlTemplate TargetType="Button">
-       <Border x:Name="ButtonFace" Background="Transparent" CornerRadius="5">
-        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      <Setter.Value><ControlTemplate TargetType="ButtonBase">
+       <Border Background="{TemplateBinding Background}" CornerRadius="5">
+        <Border x:Name="ButtonFace" CornerRadius="5">
+         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
        </Border>
        <ControlTemplate.Triggers>
         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ButtonFace" Property="Background" Value="#28808080"/></Trigger>
@@ -182,6 +185,14 @@
        </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value>
      </Setter>
+    </Style>
+    <Style x:Key="FitTool" TargetType="ToggleButton" BasedOn="{StaticResource Tool}">
+     <Style.Triggers>
+      <Trigger Property="IsChecked" Value="True">
+       <Setter Property="Background" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/>
+       <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}"/>
+      </Trigger>
+     </Style.Triggers>
     </Style>
     <Style x:Key="ExitTool" TargetType="Button" BasedOn="{StaticResource Tool}">
      <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#EF5350"/></Trigger></Style.Triggers>
@@ -209,16 +220,16 @@
                   IsCheckable="True" Checked="StatsChanged" Unchecked="StatsChanged"/>
        </ContextMenu></Button.ContextMenu>
       </Button>
-      <Button Name="FitButton" Style="{StaticResource Tool}" ContentTemplate="{x:Null}" Click="FitWindowToMac"
+      <ToggleButton Name="FitButton" Style="{StaticResource FitTool}" ContentTemplate="{x:Null}" Click="FitWindowToMac"
               ToolTip="Fit window to Mac" AutomationProperties.Name="Fit window to Mac">
-       <Path Width="18" Height="16" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+       <Path Width="18" Height="16" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
              StrokeThickness="1.25" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
              Data="M1,5 V1 H5 M13,1 H17 V5 M17,11 V15 H13 M5,15 H1 V11 M4,5 H14 V11 H4 Z"/>
-      </Button>
+      </ToggleButton>
       <Button Name="Full" Content="&#xE740;" Style="{StaticResource Tool}" Click="ToggleFull" ToolTip="Fullscreen (F11)" AutomationProperties.Name="Toggle fullscreen"/>
       <Button Name="More" Style="{StaticResource Tool}" Content="&#xE712;" ToolTip="Display options" AutomationProperties.Name="Display options">
        <Button.ContextMenu><ContextMenu FontFamily="Segoe UI" FontSize="14">
-        <MenuItem Name="FitWindow" Header="Fit window to Mac" Click="FitWindowToMac"
+        <MenuItem Name="FitWindow" Header="Fit window to Mac" IsCheckable="True" Click="FitWindowToMac"
                   ToolTip="Resize this window to the Mac’s pixel size or the largest fit on this monitor."/>
         <MenuItem Name="RemoteSize" Header="Remote resolution" IsEnabled="False">
          <MenuItem Header="1280 × 720" Tag="1280,720" Click="ResizeRemote"/>

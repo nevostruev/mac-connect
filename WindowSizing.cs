@@ -22,6 +22,8 @@ public partial class MainWindow
     Rect loginBounds;
     WindowState loginState;
     bool fitOnRestore;
+    WindowRect? fitted, beforeFit;
+    bool restoreFullscreen,restoreMaximized;
 
     SessionSize Geometry(IntPtr hwnd,WindowRect outer)
     {
@@ -46,6 +48,9 @@ public partial class MainWindow
     void RestoreLogin()
     {
         fitOnRestore=false;
+        fitted=beforeFit=null;
+        restoreFullscreen=restoreMaximized=false;
+        UpdateFitState();
         MinWidth=720;
         MinHeight=470;
         if(loginBounds.IsEmpty) return;
@@ -57,11 +62,37 @@ public partial class MainWindow
         WindowState=loginState;
     }
 
+    void UpdateFitState()
+    {
+        bool active=!fullscreen && WindowState==WindowState.Normal && fitted is {} size &&
+            GetWindowRect(new WindowInteropHelper(this).Handle,out var current) &&
+            current.Width==size.Width && current.Height==size.Height;
+        FitButton.IsChecked=FitWindow.IsChecked=active;
+        FitButton.ToolTip=FitWindow.ToolTip=active ? "Restore previous window size" : "Fit window to Mac";
+    }
+
     void FitWindowToMac(object sender,RoutedEventArgs e)
     {
-        if(fullscreen) ToggleFull(sender,e);
-        WindowState=WindowState.Normal;
-        FitSession();
+        bool enable=sender==FitButton ? FitButton.IsChecked==true : FitWindow.IsChecked;
+        if(enable)
+        {
+            bool wasFull=fullscreen,wasMaximized=WindowState==WindowState.Maximized;
+            if(fullscreen) ToggleFull(sender,e);
+            WindowState=WindowState.Normal;
+            FitSession();
+            restoreFullscreen=wasFull;
+            restoreMaximized=!wasFull && wasMaximized;
+        }
+        else
+        {
+            fitted=null;
+            if(restoreFullscreen) ToggleFull(sender,e);
+            else if(restoreMaximized) WindowState=WindowState.Maximized;
+            else if(beforeFit is {} r)
+                SetWindowPos(new WindowInteropHelper(this).Handle,IntPtr.Zero,r.Left,r.Top,r.Width,r.Height,0x14);
+            restoreFullscreen=restoreMaximized=false;
+        }
+        UpdateFitState();
         Screen.Focus();
     }
 
@@ -74,8 +105,16 @@ public partial class MainWindow
         var monitor=new MonitorInfo{Size=Marshal.SizeOf<MonitorInfo>()};
         if(hwnd==IntPtr.Zero || !GetWindowRect(hwnd,out var current) ||
            !GetMonitorInfoW(MonitorFromWindow(hwnd,2),ref monitor)) return;
-        var r=Geometry(hwnd,current).Fit(monitor.Work,current,MinimumPixels());
-        SetWindowPos(hwnd,IntPtr.Zero,r.Left,r.Top,r.Width,r.Height,0x14);
+        var geometry=Geometry(hwnd,current);
+        var r=geometry.Fit(monitor.Work,current,MinimumPixels());
+        // The initial window is the login form. Retain its width, but match
+        // the remote aspect ratio when toggling back to that size.
+        if(beforeFit==null)
+            beforeFit=geometry.Fit(monitor.Work,current,MinimumPixels(),current.Width);
+        else if(current.Width!=r.Width || current.Height!=r.Height)
+            beforeFit=current;
+        if(SetWindowPos(hwnd,IntPtr.Zero,r.Left,r.Top,r.Width,r.Height,0x14)) fitted=r;
+        UpdateFitState();
     }
 
     IntPtr SizingHook(IntPtr hwnd,int message,IntPtr edge,IntPtr data,ref bool handled)
