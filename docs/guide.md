@@ -24,6 +24,8 @@ Press **F11** for fullscreen. Move the pointer to the top edge to reveal the too
 
 Mac Connect remembers the last normal window size separately for each host, port, username and mode. Maximizing or entering fullscreen preserves that size. Reconnecting fits the window inside the current work area. The login window keeps its own size.
 
+Use **… → Sharpen** to choose **Off**, **Normal** (default) or **Strong**. Strong adds more contrast to soft edges. The GPU filter works at any scale on supported hardware. Both connection modes share the setting.
+
 ### High Performance
 
 Drag any edge of the window. After 250 ms at the new size, Mac Connect requests a matching virtual Mac display. A badge shows the request and then the logical size confirmed by macOS. The picture briefly blurs during the change.
@@ -34,7 +36,7 @@ Choose **… → Display scale** to make text and controls larger. The app remem
 
 The window opens at native pixel size when space permits. Larger desktops scale down. Drag an edge or corner to resize proportionally. Maximized and fullscreen views can show margins.
 
-Toggle **Fit window to Mac** in the toolbar or the **…** menu to fit the remote desktop. Toggle again to restore the previous size, maximized view or fullscreen. Resizing manually clears the checkmark. **Sharpness** applies a GPU filter to enlarged views on supported hardware. It defaults to on and leaves native and reduced views unchanged.
+Toggle **Fit window to Mac** in the toolbar or the **…** menu to fit the remote desktop. Toggle again to restore the previous size, maximized view or fullscreen. Resizing manually clears the checkmark.
 
 Manual remote resolution changes require a server advertising one screen through ExtendedDesktopSize. The server may decline a request.
 

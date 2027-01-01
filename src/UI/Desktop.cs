@@ -11,6 +11,7 @@ public partial class MainWindow
 {
     FrameBuffer? framebuffer;
     DesktopSharpen? sharpen;
+    int sharpenLevel;
     readonly BlurEffect resizeBlur=new(){Radius=10,RenderingBias=RenderingBias.Performance};
     bool fullscreen;
     WindowState previous;
@@ -19,10 +20,8 @@ public partial class MainWindow
 
     void SetupDesktop()
     {
-        LoadPreferences();
         Sharpness.IsEnabled=RenderCapability.IsPixelShaderVersionSupported(2,0);
-        Sharpness.Checked+=(_,_)=>UpdateSharpening();
-        Sharpness.Unchecked+=(_,_)=>UpdateSharpening();
+        LoadPreferences();
 
         Viewport.SizeChanged+=(_,_)=>ScheduleResize();
         resizeDelay.Tick+=(_,_)=>{
@@ -124,13 +123,28 @@ public partial class MainWindow
     void UpdateSharpening()
     {
         if(Screen.Effect==resizeBlur) return;
-        Screen.Effect=framebuffer!=null && Sharpness.IsEnabled && Sharpness.IsChecked
-            ? (sharpen??=new DesktopSharpen()) : null;
+        if(framebuffer==null || !Sharpness.IsEnabled || sharpenLevel==0)
+        {
+            Screen.Effect=null;
+            return;
+        }
+        sharpen??=new DesktopSharpen();
+        sharpen.Strong=sharpenLevel==2;
+        Screen.Effect=sharpen;
     }
 
-    void ToggleSharpness(object sender,RoutedEventArgs e)
+    internal void LoadSharpenLevel(int? level)
     {
-        SavePreference(Preference.Sharpness,Sharpness.IsChecked ? 1 : 0);
+        sharpenLevel=level is 0 or 2 ? level.Value : 1;
+        foreach(MenuItem item in Sharpness.Items)
+            item.IsChecked=(string)item.Tag==sharpenLevel.ToString();
+        UpdateSharpening();
+    }
+
+    void SetSharpenLevel(object sender,RoutedEventArgs e)
+    {
+        LoadSharpenLevel(int.Parse((string)((MenuItem)sender).Tag));
+        SavePreference(Preference.SharpenLevel,sharpenLevel);
     }
 
     void StatsChanged(object sender,RoutedEventArgs e)
@@ -209,7 +223,7 @@ public partial class MainWindow
         if(Preferences.Read(Preference.DisplayScale) is int scale &&
            DisplayScale.Items.Cast<MenuItem>().Any(item=>(string)item.Tag==scale.ToString()))
             displayPercent=scale;
-        Sharpness.IsChecked=Preferences.Read(Preference.Sharpness) is not 0;
+        LoadSharpenLevel(Preferences.Read(Preference.SharpenLevel));
         SharedClipboard.IsChecked=Preferences.Read(Preference.SharedClipboard) is 1;
         LoadWheelSpeed(Preferences.Read(Preference.ScrollSpeed));
         UpdateScaleMenu();
