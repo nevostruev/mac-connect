@@ -10,6 +10,7 @@ public partial class MainWindow : Window
     public static void Main() => SingleInstance.Run(()=>new MainWindow());
 
     Session? session;
+    readonly ClipboardSync clipboard;
     WriteableBitmap? bitmap;
     readonly HashSet<int> held = [];
     int x,y,mask;
@@ -17,6 +18,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        clipboard=new(Dispatcher,ShowNotice);
         string standardNotice=TrustNotice.Text;
         VideoMode.IsEnabled=MacConnect.HP.AppleStream.Installed;
         ConnectionMode.SelectionChanged+=(_,_)=>TrustNotice.Text=ConnectionMode.SelectedIndex==1
@@ -44,6 +46,7 @@ public partial class MainWindow : Window
 
     void Stop()
     {
+        clipboard.Stop();
         Connect.IsEnabled=false; session?.Dispose();
         session=null;
     }
@@ -161,7 +164,7 @@ public partial class MainWindow : Window
     void KeyboardEvent(KeyEventArgs e,bool down)
     {
         var key=e.Key==Key.System?e.SystemKey:e.Key;
-        if(down && key==Key.V && Keyboard.IsKeyDown(Key.LeftCtrl) && !SendLocalClipboard(paste:true))
+        if(down && key==Key.V && Keyboard.IsKeyDown(Key.LeftCtrl) && !clipboard.PreparePaste())
         {
             e.Handled=true;
             return;

@@ -6,7 +6,6 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using System.Windows.Threading;
-using Microsoft.Win32;
 
 public partial class MainWindow
 {
@@ -22,7 +21,7 @@ public partial class MainWindow
     void SetupDesktop()
     {
         LoadPreferences();
-        clipboardTimer.Tick+=(_,_)=>SendLocalClipboard();
+
         Viewport.SizeChanged+=(_,_)=>ScheduleResize();
         resizeDelay.Tick+=(_,_)=>{
             resizeDelay.Stop();
@@ -134,7 +133,7 @@ public partial class MainWindow
     void ToggleSharpness(object sender,RoutedEventArgs e)
     {
         UpdateSharpening();
-        SavePreference(SharpnessKey,Sharpness.IsChecked ? 1 : 0);
+        SavePreference(Preference.Sharpness,Sharpness.IsChecked ? 1 : 0);
     }
 
     void StatsChanged(object sender,RoutedEventArgs e)
@@ -152,7 +151,6 @@ public partial class MainWindow
     }
 
     readonly DispatcherTimer resizeDelay=new(){Interval=TimeSpan.FromMilliseconds(250)};
-    const string ScaleKey="DisplayScale";
     int displayPercent=100;
 
     MacConnect.HP.DisplayMode ViewportMode()
@@ -198,34 +196,31 @@ public partial class MainWindow
         displayPercent=int.Parse((string)((MenuItem)sender).Tag);
         UpdateScaleMenu();
         ScheduleResize();
-        SavePreference(ScaleKey,displayPercent);
+        SavePreference(Preference.DisplayScale,displayPercent);
     }
 
-    const string Preferences=@"HKEY_CURRENT_USER\Software\MacConnect";
-    const string SpeedKey="ScrollSpeed";
-    const string SharpnessKey="Sharpness";
-    const string ClipboardKey="SharedClipboard";
     int wheelSpeed=3;
-
-    static bool PreferenceError(Exception ex) =>
-        ex is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException;
 
     void LoadPreferences()
     {
-        try
-        {
-            if(Registry.GetValue(Preferences,ScaleKey,null) is int scale &&
-               DisplayScale.Items.Cast<MenuItem>().Any(item=>(string)item.Tag==scale.ToString()))
-                displayPercent=scale;
-            Sharpness.IsChecked=Registry.GetValue(Preferences,SharpnessKey,null) is not 0;
-            SharedClipboard.IsChecked=Registry.GetValue(Preferences,ClipboardKey,null) is 1;
-            if(Registry.GetValue(Preferences,SpeedKey,null) is int saved &&
-               WheelSpeed.Items.Cast<MenuItem>().Any(item=>(string)item.Tag==saved.ToString()))
-                wheelSpeed=saved;
-        }
-        catch(Exception ex) when(PreferenceError(ex)) { /* Keep the default on restricted PCs. */ }
+        if(Preferences.Read(Preference.DisplayScale) is int scale &&
+           DisplayScale.Items.Cast<MenuItem>().Any(item=>(string)item.Tag==scale.ToString()))
+            displayPercent=scale;
+        Sharpness.IsChecked=Preferences.Read(Preference.Sharpness) is not 0;
+        SharedClipboard.IsChecked=Preferences.Read(Preference.SharedClipboard) is 1;
+        if(Preferences.Read(Preference.ScrollSpeed) is int saved &&
+           WheelSpeed.Items.Cast<MenuItem>().Any(item=>(string)item.Tag==saved.ToString()))
+            wheelSpeed=saved;
         UpdateScaleMenu();
         UpdateWheelMenu();
+    }
+
+    void ToggleClipboard(object sender,RoutedEventArgs e)
+    {
+        if(session is not {HighPerformance:true} owner) return;
+        SavePreference(Preference.SharedClipboard,SharedClipboard.IsChecked ? 1 : 0);
+        if(SharedClipboard.IsChecked) clipboard.Start(owner);
+        else clipboard.Stop(unsubscribe:true);
     }
 
     void UpdateWheelMenu()
@@ -241,17 +236,19 @@ public partial class MainWindow
     {
         wheelSpeed=int.Parse((string)((MenuItem)sender).Tag);
         UpdateWheelMenu();
-        SavePreference(SpeedKey,wheelSpeed);
+        SavePreference(Preference.ScrollSpeed,wheelSpeed);
     }
 
-    void SavePreference(string key,int value)
+    void SavePreference(Preference key,int value)
     {
-        try { Registry.SetValue(Preferences,key,value,RegistryValueKind.DWord); }
-        catch(Exception ex) when(PreferenceError(ex))
-        {
-            noticeAge=0;
-            ResizeResult.Text="Couldn’t save this setting. It will apply until you close Mac Connect.";
-        }
+        if(!Preferences.Save(key,value))
+            ShowNotice("Couldn’t save this setting. It will apply until you close Mac Connect.");
+    }
+
+    void ShowNotice(string message)
+    {
+        noticeAge=0;
+        ResizeResult.Text=message;
     }
 
     internal void StartDisplay(Session owner,FrameBuffer frame,Computer mac)
@@ -273,7 +270,7 @@ public partial class MainWindow
                 if(session==owner && framebuffer!=null) ShowResolution(requested,applied);
             });
         SharedClipboard.Visibility=adaptive ? Visibility.Visible : Visibility.Collapsed;
-        if(adaptive && SharedClipboard.IsChecked) StartClipboard(owner);
+        if(adaptive && SharedClipboard.IsChecked) clipboard.Start(owner);
         Sharpness.Visibility=FitButton.Visibility=FitWindow.Visibility=RemoteSize.Visibility=adaptive ? Visibility.Collapsed : Visibility.Visible;
         DisplayScale.Visibility=adaptive ? Visibility.Visible : Visibility.Collapsed;
         ScheduleResize();
@@ -336,7 +333,7 @@ public partial class MainWindow
         CompositionTarget.Rendering-=Paint;
         framebuffer.Ready=null;
         sample.Stop();
-        StopClipboard();
+        clipboard.Stop();
         ResolutionBadge.Visibility=Visibility.Collapsed;
         ResolutionBadge.BeginAnimation(OpacityProperty,null);
         hide.Stop();

@@ -46,6 +46,19 @@ static class WindowTests
         Check(w.ClipboardButton.IsChecked==false,"menu to toolbar");
         Console.WriteLine("PASS: clipboard toolbar visibility, highlight and two-way binding");
 
+        var sync=new ClipboardSync(w.Dispatcher,message=>throw new Exception(message));
+        sync.Start(owner);
+        var board=owner.Pasteboard;
+        Check(board.Changed!=null && board.Received!=null,"subscribed");
+        board.Changed!();
+        sync.Stop(unsubscribe:true);
+        sync.Start(owner);
+        Drain();
+        Check(board.Pending==0,"queued callback from previous subscription");
+        sync.Stop();
+        Check(board.Changed==null && board.Received==null && sync.PreparePaste(),"unsubscribed");
+        Console.WriteLine("PASS: clipboard subscription cleanup and stale notification isolation");
+
         var original=w.Screen.Source;
         var target=DisplayMode.Fit(1600,900,100);
         display.ResizeSent(target);
