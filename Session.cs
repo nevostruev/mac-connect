@@ -11,7 +11,7 @@ sealed class Session : IDisposable
 {
     internal Action<uint,byte[]?>? CursorChanged {get;set;}
     public DynamicDisplay? Display { get; init; }
-    public bool HighPerformance { get; init; }
+    public bool HighPerformance => Display!=null;
     readonly TcpClient socket = new() { NoDelay = true };
     readonly record struct Outbound(byte[] Data,int WheelTicks);
     readonly Channel<Outbound> queue = Channel.CreateBounded<Outbound>(1024);

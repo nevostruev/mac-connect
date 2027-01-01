@@ -141,7 +141,7 @@ internal static class AppleStream
                 if(display!=null && received && layout!=null)
                 {
                     if(pending!=0 && now-pending>5000)
-                        throw new IOException("Mac did not confirm the resize. Reconnect without dynamic resolution.");
+                        throw new IOException("The Mac did not confirm the resize. Try Standard (ARD).");
                     var request=display.Requested;
                     if(pending==0 && request!=sent && request!=layout)
                     {

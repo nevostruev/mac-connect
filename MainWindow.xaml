@@ -148,8 +148,6 @@
        <ComboBoxItem Content="Standard (ARD)"/>
        <ComboBoxItem Name="VideoMode" Content="High Performance (HEVC)"/>
       </ComboBox>
-      <CheckBox Name="DynamicResolution" Content="Dynamic resolution" Visibility="Collapsed" Margin="0,0,0,10"
-                ToolTip="Resize a virtual Mac display to match this window. Mac windows may move."/>
       <CheckBox Name="Remember" Content="Remember password on this PC" Margin="0,0,0,12"/>
      </StackPanel>
      <Button Name="Connect" IsDefault="True" Content="Connect" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Style="{DynamicResource AccentButtonStyle}" Padding="9" FontWeight="SemiBold"/>

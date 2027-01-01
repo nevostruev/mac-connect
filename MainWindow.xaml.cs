@@ -19,12 +19,9 @@ public partial class MainWindow : Window
         InitializeComponent();
         string standardNotice=TrustNotice.Text;
         VideoMode.IsEnabled=MacConnect.HP.AppleStream.Installed;
-        ConnectionMode.SelectionChanged+=(_,_)=>{
-            DynamicResolution.Visibility=ConnectionMode.SelectedIndex==1 ? Visibility.Visible : Visibility.Collapsed;
-            TrustNotice.Text=ConnectionMode.SelectedIndex==1
-                ? "Encrypted video and input. Mac identity is unverified. Use a trusted network. The Mac display may go blank. Dynamic resolution may move Mac windows."
-                : standardNotice;
-        };
+        ConnectionMode.SelectionChanged+=(_,_)=>TrustNotice.Text=ConnectionMode.SelectedIndex==1
+            ? "Encrypted video and input. Mac identity is unverified. Use a trusted network. The Mac display may go blank and windows may move."
+            : standardNotice;
         ConnectionMode.SelectedIndex=VideoMode.IsEnabled ? 1 : 0;
         SetupLibrary();
         SetupDesktop();
@@ -67,10 +64,8 @@ public partial class MainWindow : Window
         var mac=Destination(port);
         string? saveError=null;
         Library.IsEnabled=Fields.IsEnabled=false;
-        bool video=ConnectionMode.SelectedIndex==1;
         var current = session = new Session {
-            HighPerformance=video,
-            Display=video && DynamicResolution.IsChecked==true ? new(ViewportMode()) : null
+            Display=ConnectionMode.SelectedIndex==1 ? new(ViewportMode()) : null
         };
         using var cursors=new MacConnect.HP.CursorCache();
         current.CursorChanged=(id,image)=>Dispatcher.InvokeAsync(()=>{
