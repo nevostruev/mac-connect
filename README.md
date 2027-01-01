@@ -22,7 +22,7 @@ Control your Mac from Windows using the Screen Sharing service built into macOS.
 
 ## Which mode should I use?
 
-**High Performance (HEVC)** is selected automatically when the NVIDIA CUDA and NVDEC driver libraries are present. If the GPU or Mac cannot start a session, select **Standard (ARD)** manually. Mac Connect never retries your credentials in another mode.
+**High Performance (HEVC)** is the default when Mac Connect detects the NVIDIA CUDA and NVDEC driver libraries. If the GPU or Mac cannot start a session, select **Standard (ARD)** manually. Mac Connect never retries your credentials in another mode.
 
 | | High Performance (HEVC) | Standard (ARD) |
 |---|---|---|
@@ -34,7 +34,7 @@ Control your Mac from Windows using the Screen Sharing service built into macOS.
 | Host verification | [Trust on first use](SECURITY.md#high-performance-trust-on-first-use). Confirm the Mac’s fingerprint on first connection. Saved accounts block key changes before sending your password. | No host verification |
 | Video and input | Encrypted | Unencrypted |
 
-HEVC support is experimental. The tested configuration pairs an RTX 5090 with an Apple silicon Mac mini running macOS 27.0.1. No CUDA Toolkit or separate codec pack is required. Audio is unsupported.
+HEVC was tested with an RTX 5090 and an Apple silicon Mac mini running macOS 27.0.1. No CUDA Toolkit or separate codec pack is required. Audio is unsupported.
 
 ## Everyday controls
 
