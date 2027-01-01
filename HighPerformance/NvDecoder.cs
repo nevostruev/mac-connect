@@ -137,16 +137,15 @@ internal sealed class NvDecoder : IDisposable
             var handle=GCHandle.Alloc(planes,GCHandleType.Pinned);
             try { Check(cuMemcpyDtoH_v2(handle.AddrOfPinnedObject(),gpu,(nuint)size),"download"); }
             finally { handle.Free(); }
-            ConvertPixels(pitch);
+            ConvertPixels(planes,pixels,width,height,pitch,full);
         }
         finally { cuvidUnmapVideoFrame64(decoder,gpu); }
         present(width,height,pixels);
     }
 
-    void ConvertPixels(int pitch)
+    internal static void ConvertPixels(byte[] data,int[] pixels,int width,int height,int pitch,bool full)
     {
         int plane=pitch*height;
-        var data=planes;
         int yScale=full?256:298,offset=full?0:16;
         int rv=full?403:459,gu=full?48:55,gv=full?120:136,bu=full?475:541;
         Parallel.For(0,height,y=>{

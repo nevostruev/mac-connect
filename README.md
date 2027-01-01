@@ -40,6 +40,8 @@ During a session, use F11 for fullscreen and move the pointer to the top edge to
 
 Ctrl+Shift+F12 toggles performance statistics. The Keyboard and Display options menus both show a checkmark beside Performance while the overlay is visible. Updates/s counts completed server updates with pixel changes. FPS counts draws of completed updates. When several updates arrive between draws, the app displays the latest complete state. RTT is the TCP round trip when Windows reports it. Decode time excludes socket reads. Queue time measures the wait from the latest completed update to the start of a bitmap write. Draw time measures bitmap writes. Neither includes monitor presentation. In Standard mode the server chooses among CopyRect, ZRLE, Hextile and raw. The overlay shows the last rectangle encoding.
 
+See the [GPU presentation experiment](Tests/Gpu/README.md) for optional Direct3D benchmarks and pixel checks.
+
 Run the optional 100-update raw 720p loopback benchmark with `dotnet run -c Release --project Tests -- --bench`. It excludes WPF rendering. The loopback test uses synthetic credentials and does not establish compatibility with a real Mac.
 
 Click **Refresh** in Nearby to browse local IPv4 networks for Bonjour screen sharing advertisements for about three seconds. Other VNC devices can appear. Selecting a result fills the host and port and clears the password. Confirm the destination before connecting. The app follows the Windows light or dark app mode.

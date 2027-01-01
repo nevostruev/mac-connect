@@ -4,6 +4,12 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Numerics;
 
+if(args.FirstOrDefault()=="--gpu")
+{
+    GpuProbe.Run();
+    return;
+}
+
 if(args.FirstOrDefault()=="--single-instance")
 {
     InstanceTests.Run(args);
