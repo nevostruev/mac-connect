@@ -25,8 +25,8 @@ From the repository root, build, run the test executable and publish.
 
 ```powershell
 dotnet build -c Release
-dotnet run --project Tests -c Release
-dotnet publish -c Release
+dotnet run --project tests -c Release
+dotnet publish -c Release "-p:PathMap=$PWD=/_"
 ```
 
 The output is `bin/Release/net10.0-windows/win-x64/publish/MacConnect.exe`. The native presenter is bundled in this file. The target PC needs the .NET 10 Desktop Runtime. The four-part version is `1.0.0.N`, where N is the result of `git rev-list --count HEAD`.
@@ -37,10 +37,10 @@ The default suite includes loopback protocol tests and hidden WPF window checks.
 
 | Command | What it does |
 |---|---|
-| `dotnet run --project Tests -c Release -- --bench` | Measures 100 synthetic raw 720p updates without WPF presentation |
-| `dotnet run --project Tests -c Release -- --discover` | Sends Bonjour discovery requests on your network |
-| `dotnet run --project Tests -c Release -- --vault` | Creates and removes two temporary Credential Manager accounts |
-| [GPU checks](Tests/Gpu/README.md) | Exercises the native presenter with synthetic frames on NVIDIA hardware |
+| `dotnet run --project tests -c Release -- --bench` | Measures 100 synthetic raw 720p updates without WPF presentation |
+| `dotnet run --project tests -c Release -- --discover` | Sends Bonjour discovery requests on your network |
+| `dotnet run --project tests -c Release -- --vault` | Creates and removes two temporary Credential Manager accounts |
+| [GPU checks](tests/Gpu/README.md) | Exercises the native presenter with synthetic frames on NVIDIA hardware |
 
 ## Pull requests
 

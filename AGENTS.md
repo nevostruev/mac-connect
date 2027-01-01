@@ -2,7 +2,7 @@
 
 Run the relevant tests and complete the privacy checks below before committing each feature, fix or documentation change. Push each reviewed commit to the matching branch on `origin`. Verify that the remote commit matches local `HEAD`. Report any failed test, push or verification step.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the Windows build environment, C++ tool detection and optional tests. Run the default suite with `dotnet run --project Tests -c Release`.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the Windows build environment, C++ tool detection and optional tests. Run the default suite with `dotnet run --project tests -c Release`.
 
 ## Privacy checks before committing, pushing or sharing
 

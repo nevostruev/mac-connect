@@ -1,11 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 <PropertyGroup>
 <OutputType>Exe</OutputType>
+<IsPublishable>false</IsPublishable>
 <TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF>
 <ImplicitUsings>enable</ImplicitUsings>
 <Nullable>enable</Nullable>
 </PropertyGroup>
 <ItemGroup>
-  <ProjectReference Include="../MacConnect.csproj" />
+  <ProjectReference Include="../src/MacConnect.csproj" />
 </ItemGroup>
 </Project>

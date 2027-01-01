@@ -7,8 +7,8 @@ High Performance uses GPU Native for every frame. This optional test exercises t
 Use an NVIDIA card as the default adapter with a CUDA driver, .NET 10 Desktop, the Windows SDK and the Visual Studio C++ build tools. Run these commands at the repository root in PowerShell. The script selects VS 2022 Community by default. For a different installation start in its x64 developer shell.
 
 ~~~powershell
-dotnet build Tests -c Release
-dotnet run --project Tests -c Release --no-build -- --gpu
+dotnet build tests -c Release
+dotnet run --project tests -c Release --no-build -- --gpu
 ~~~
 
 The experiment uses CUDA device 0 and the default Direct3D adapter. Each run creates its own CUDA context and synthetic frames. It does not need a remote computer, credentials or the CUDA toolkit.

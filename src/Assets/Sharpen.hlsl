@@ -1,4 +1,4 @@
-// Rebuild with Windows SDK fxc /T ps_2_0 /E main /Fo Assets/Sharpen.ps Assets/Sharpen.hlsl
+// From the repository root: fxc /T ps_2_0 /E main /Fo src/Assets/Sharpen.ps src/Assets/Sharpen.hlsl
 sampler2D desktop : register(s0);
 float4 steps : register(c0); // WPF supplies duv/dx and duv/dy in output pixels.
 

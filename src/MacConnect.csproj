@@ -7,13 +7,14 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <BaseOutputPath>$(MSBuildProjectDirectory)\..\bin\</BaseOutputPath>
     <SelfContained>false</SelfContained>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <DebugType Condition="'$(Configuration)' == 'Release'">embedded</DebugType>
   </PropertyGroup>
-  <ItemGroup><Compile Remove="Tests/**/*.cs" /><InternalsVisibleTo Include="Tests" /></ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="Tests" /></ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Assets/Sharpen.ps" LogicalName="MacConnect.Sharpen.ps"/>
   </ItemGroup>
