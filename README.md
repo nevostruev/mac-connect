@@ -31,6 +31,7 @@ Control your Mac from Windows using the Screen Sharing service built into macOS.
 | Display | One virtual display follows the window, with 100–200% UI scale | Proportional scaling and Fit window to Mac |
 | Clipboard | Optional two-way plain text | Unavailable |
 | Default network ports | TCP 5900 and UDP 5900–5901 | TCP 5900 |
+| Host verification | [Trust on first use](SECURITY.md#high-performance-trust-on-first-use). Confirm the Mac’s fingerprint on first connection. Saved accounts block key changes before sending your password. | No host verification |
 | Video and input | Encrypted | Unencrypted |
 
 HEVC support is experimental. The tested configuration pairs an RTX 5090 with an Apple silicon Mac mini running macOS 27.0.1. No CUDA Toolkit or separate codec pack is required. Audio is unsupported.
